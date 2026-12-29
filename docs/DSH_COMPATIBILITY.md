@@ -10,6 +10,10 @@ Use the matching host and plugin versions. Check the host with `dsh --version` b
 
 These are exact pairs. The two older rows document historical tests for [v0.1.1](https://github.com/icearia0219/dsh-memory-spaces/releases/tag/v0.1.1). Recheck the host contracts, fresh install and real browser flow before changing the supported versions.
 
+## When a package version cannot be found
+
+If `npm view dsh-memory-spaces@0.2.0 version` succeeds but DSH reports `ERR_PNPM_NO_MATCHING_VERSION`, check the registry named in the error. npm and pnpm can use different registries. Compare `pnpm config get registry` with `npm config get registry`. A mirror can lag behind [the public registry](https://registry.npmjs.org/dsh-memory-spaces/0.2.0). Wait for it to synchronize or use the matching release from an approved registry. Keep the host and plugin versions paired.
+
 ## What changed for DSH 0.4
 
 An unmodified `0.1.1` tarball was rejected and rolled back by DSH `0.4.0-rc.1` during installation. The session surface subpath and client runtime used by the old package are no longer available. For an existing Profile, stop Web and [back up the database](BACKUP_AND_RECOVERY.md) before upgrading. Install the matching package without a version exemption. The SQLite schema is unchanged.

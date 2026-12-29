@@ -12,5 +12,5 @@
 - Primary UI flows pass a dedicated keyboard, screen-reader, contrast, and automated accessibility review before any conformance claim.
 - Compatibility, claim-verification, quality-audit, README, security, and backup documents match current evidence.
 - npm trusted publishing is configured for the exact GitHub repository, workflow, and `npm` environment; the release uses OIDC provenance without a long-lived plaintext token.
-- Version 0.1.1 completed token-free Trusted Publishing through `icearia0219/dsh-memory-spaces`, `release.yml`, and the `npm` environment; npm exposes its SLSA provenance attestation.
+- [Version 0.2.0](https://github.com/icearia0219/dsh-memory-spaces/actions/runs/52476380986) completed Trusted Publishing through `icearia0219/dsh-memory-spaces`, `release.yml` and the `npm` environment. Check that the [npm attestation](https://registry.npmjs.org/-/npm/v1/attestations/dsh-memory-spaces@0.2.0) matches the tagged commit and the downloaded tarball.
 - GitHub Release notes use the matching changelog section and state migration risk.

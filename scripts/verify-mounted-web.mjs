@@ -32,16 +32,23 @@ try {
   assert.equal(bundleStatus, 200, 'memory-spaces client bundle was not served')
   await page.waitForFunction(() => !document.body.innerText.includes('Loading plugins'), undefined, { timeout: 30_000 })
   assert.doesNotMatch(await page.locator('body').innerText(), /Failed to load plugins/iu, 'DSH Web reported a plugin boot failure')
-  await dismissKnownOnboarding(page)
+  const onboarding = page.getByRole('button', {
+    name: /^(继续|Continue|稍后配置|Configure later|Set up later)$/iu,
+    disabled: false,
+  }).filter({ visible: true }).first()
+  await dismissKnownOnboarding(onboarding)
   if (verifyCoreFlow) {
+    // On a cold start the preview notice can appear while the first click is waiting.
+    await page.addLocatorHandler(onboarding, async button => { await button.click() }, { times: 4, noWaitAfter: true })
     await page.getByRole('button', { name: /^(新会话|新建会话|New session|New conversation)/iu }).first().click()
-    await dismissKnownOnboarding(page)
     const composer = page.locator('textarea, [contenteditable="true"]').filter({ visible: true }).last()
-    await composer.waitFor({ state: 'visible', timeout: 30_000 })
+    // The editor is visible even when the notice prevents it from receiving input.
+    await composer.click()
+    await page.removeLocatorHandler(onboarding)
     await composer.fill('/memory list')
     await composer.press('Enter')
     await page.getByText('/memory list', { exact: true }).last().waitFor({ timeout: 30_000 })
-    await dismissKnownOnboarding(page)
+    await dismissKnownOnboarding(onboarding)
 
     await page.locator('[data-memory-spaces-open]').click()
     await page.locator('[data-memory-spaces-governance]').waitFor({ state: 'visible' })
@@ -132,10 +139,8 @@ try {
   await browser.close()
 }
 
-async function dismissKnownOnboarding(page) {
-  const buttonName = /^(继续|Continue|稍后配置|Configure later|Set up later)$/iu
+async function dismissKnownOnboarding(button) {
   for (let count = 0; count < 4; count += 1) {
-    const button = page.getByRole('button', { name: buttonName, disabled: false }).filter({ visible: true }).first()
     const appeared = await button.waitFor({ state: 'visible', timeout: count === 0 ? 3_000 : 1_000 })
       .then(() => true, () => false)
     if (!appeared) return

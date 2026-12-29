@@ -10,6 +10,12 @@ On Node.js 26.15.1, the Windows suite also passed all 77 tests. A fresh DSH `0.4
 
 A Windows smoke benchmark on Node.js 24.22.3 with 1,000 synthetic memories, 10 spaces and 1,000 relationships passed the SQLite and FTS checks. In this run, p95 recall took 4.77 ms over 30 samples and p95 governance listing took 65.25 ms over 20 samples. These measurements do not reassess the historical 100,000-memory limitation.
 
+All ten jobs in the [v0.2.0 release workflow](https://github.com/icearia0219/dsh-memory-spaces/actions/runs/52476380986) passed. The matrix covered Ubuntu, Windows and macOS on Node.js 24.22.3 and 26.x. The Ubuntu Web job checked the tarball, restart, linked source and removal on DSH `0.4.0-rc.1`.
+
+The [npm package](https://www.npmjs.com/package/dsh-memory-spaces/v/0.2.0) contains 88 files and is 753,179 bytes packed. Its downloaded SHA-512 matches the registry integrity field. The [SLSA provenance](https://registry.npmjs.org/-/npm/v1/attestations/dsh-memory-spaces@0.2.0) identifies commit `e334165a7cc1275f98c8a0b5ba6d111005b000d1` at tag `v0.2.0`, with transparency log index `4622257555`.
+
+After publication, a fresh Windows Web profile installed `dsh-memory-spaces@0.2.0` by name from the public npm registry on Node.js 24.22.3. The browser test passed after the verifier handled the late DSH preview notice before typing into the composer. The plugin loaded again after restart and was absent from the composed configuration after removal.
+
 ## 0.1.1 historical audit
 
 Audit date: 2026-09-26. Results in this report come from observed local commands or identified historical workflow runs. Authored workflows, unexecuted releases, and provider-dependent scenarios are not marked PASS.

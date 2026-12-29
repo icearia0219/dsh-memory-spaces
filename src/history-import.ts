@@ -4,16 +4,14 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import {
   BlockAssembler,
-  createUserMessage,
   type ContentBlock,
   type FinishReason,
   type GenerateOptions,
 } from '@deepseek-ai/dsh-llm'
-import type { Session, SurfaceEvent } from '@deepseek-ai/dsh-session'
-import { deriveEventMessage, isSurfaceEvent } from '@deepseek-ai/dsh-session/surface'
+import type { Session, SessionSeq } from '@deepseek-ai/dsh-session'
 import { HISTORY_SUMMARY_PREFIX, type MemoryStore } from './database.ts'
 import { retainUtf8Prefix } from './serialization.ts'
-import { readSessionEvent } from './session-events.ts'
+import { readConversationMessage } from './session-events.ts'
 import type { HistorySummaryWriteResult, MemorySourceMessage } from './types.ts'
 
 const SUMMARY_SYSTEM = [
@@ -98,11 +96,7 @@ export function collectSessionHistory(
 ): SessionHistoryTranscript {
   const entries: TranscriptEntry[] = []
   for (const seq of session.surface.nodes) {
-    const event = readSessionEvent(session, seq)
-    if (event === undefined || !isSurfaceEvent(event)) {
-      throw new Error(`memory-spaces: surface node ${seq} does not resolve to a surface event`)
-    }
-    const entry = transcriptEntry(event)
+    const entry = transcriptEntry(session, seq)
     if (entry !== undefined) entries.push(entry)
   }
   if (entries.length === 0) {
@@ -145,6 +139,7 @@ export async function importSessionHistory(
     const message = error instanceof Error ? error.message : String(error)
     throw new HistoryImportError(`The model could not summarize this session: ${message}`, { cause: error })
   }
+  if (signal.aborted) throw new HistoryImportError('History summarization was cancelled. No summary was saved.')
   const content = `${HISTORY_SUMMARY_PREFIX}\n\n${summary.trim()}`
   const bytes = Buffer.byteLength(content, 'utf8')
   if (bytes > config.maxMemoryBytes) {
@@ -169,37 +164,15 @@ export async function importSessionHistory(
   }
 }
 
-function transcriptEntry(event: SurfaceEvent): TranscriptEntry | undefined {
-  const message = deriveEventMessage(event)
-  if (message === null) return
-  const replacement = event.surfaceOp !== 'append'
-  if (message.source.kind === 'plugin' && !replacement) return
-  const content = renderBlocks(message.content).trim()
-  if (content.length === 0) return
-  const role = replacement
-    ? 'EARLIER SESSION SUMMARY'
-    : message.source.kind === 'user'
-      ? 'USER'
-      : message.source.kind === 'model'
-        ? 'ASSISTANT'
-        : message.source.kind === 'tool'
-          ? 'TOOL RESULT'
-          : 'CONTEXT'
-  const sourceRole: MemorySourceMessage['role'] = replacement
-    ? 'summary'
-    : message.source.kind === 'user'
-      ? 'user'
-      : message.source.kind === 'model'
-        ? 'assistant'
-        : message.source.kind === 'tool'
-          ? 'tool'
-          : 'context'
-  return {
-    seq: event.seq,
-    text: `[event ${event.seq} | ${role}]\n${content}`,
-    role: sourceRole,
-    excerpt: content,
-  }
+function transcriptEntry(session: Session, seq: SessionSeq): TranscriptEntry | undefined {
+  const entry = readConversationMessage(session, seq)
+  if (entry === undefined) return
+  const { message, role } = entry
+  const text = renderBlocks(message.content).trim()
+  if (text.length === 0) return
+  const label = { user: 'USER', assistant: 'ASSISTANT', tool: 'TOOL RESULT', summary: 'EARLIER SESSION SUMMARY' }
+  const excerpt = message.role === 'tool' && message.isError === true ? `[tool result error]\n${text}` : text
+  return { seq, text: `[event ${seq} | ${label[role]}]\n${excerpt}`, role, excerpt }
 }
 
 function renderBlocks(blocks: readonly ContentBlock[]): string {
@@ -217,11 +190,6 @@ function renderBlocks(blocks: readonly ContentBlock[]): string {
       case 'tool-call':
         rendered.push(`[tool call ${block.name}] ${block.arguments}`)
         break
-      case 'tool-result': {
-        const content = renderBlocks(block.content).trim()
-        rendered.push(`[tool result${block.isError === true ? ' error' : ''}]${content.length === 0 ? '' : `\n${content}`}`)
-        break
-      }
       default:
         rendered.push(`[${String((block as { type: unknown }).type)} content omitted]`)
         break
@@ -305,19 +273,26 @@ async function summarizeHistory(
     provider: target.provider,
     model: target.model,
     system: SUMMARY_SYSTEM,
-    messages: [createUserMessage({
-      content: [{ type: 'text', text: prompt }],
-      source: { kind: 'plugin', plugin: 'memory-spaces' },
-    })],
+    messages: [{ role: 'user', content: [{ type: 'text', text: prompt }] }],
     maxTokens: config.historySummaryMaxTokens,
     sessionId: agent.session.id,
     signal,
   }
   const assembler = new BlockAssembler()
-  for await (const chunk of ctx.llm.stream(options)) assembler.push(chunk)
-  const finishFailure = historyFinishFailure(assembler.finish)
+  // DSH defaults assembler.finish to "stop" even if the stream ends mid-summary.
+  let finish: FinishReason | undefined
+  for await (const chunk of ctx.llm.stream(options)) {
+    if (chunk.type === 'finish') finish = chunk.reason
+    assembler.push(chunk)
+  }
+  if (finish === undefined) throw new HistoryImportError('History stream ended without a finish reason. No summary was saved.')
+  const finishFailure = historyFinishFailure(finish)
   if (finishFailure !== undefined) throw finishFailure
-  const text = assembler.blocks()
+  const blocks = assembler.blocks()
+  if (blocks.some(block => block.type === 'tool-call')) {
+    throw new HistoryImportError('The history summarizer attempted a tool call. No summary was saved.')
+  }
+  const text = blocks
     .filter((block): block is Extract<ContentBlock, { type: 'text' }> => block.type === 'text')
     .map(block => block.text)
     .join('\n')

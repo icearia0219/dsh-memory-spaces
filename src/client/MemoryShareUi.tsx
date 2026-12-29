@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ClientRemote, SessionId } from '@deepseek-ai/dsh-api-remotes/client'
-import type { PropsRuntime, InjectFace } from '@deepseek-ai/dsh-client-ui-slots'
-import type { ConversationNode } from '@deepseek-ai/dsh-client-runtime/client'
+import type { PropsRuntime, InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { projectSelectableMessages } from './snapshot-selection.ts'
 import {
   Button, Input, Modal, writeClipboard,
 } from '@deepseek-ai/dsh-client-ui-primitives'
@@ -21,24 +21,6 @@ import {
 } from './icons.tsx'
 import css from './MemoryShareUi.module.css'
 
-interface MemoryWorkspaceSessionOwnerProps {
-  readonly sessionId: SessionId
-  readonly title: string
-}
-
-declare module '@deepseek-ai/dsh-client-ui-slots' {
-  interface SlotMap {
-    /** Optional leading content for one Session row in newer DSH builds. */
-    'sidebar.workspaces.session.leading': {
-      kind: 'list'
-      scope: 'root'
-      owner: MemoryWorkspaceSessionOwnerProps
-    }
-    /** Browser-level controls that outlive individual Session rows in newer DSH builds. */
-    'sidebar.workspaces.overlay': { kind: 'list'; scope: 'root' }
-  }
-}
-
 /** Shared services supplied to all memory-space UI entries. */
 export interface MemoryShareInjected {
   controller: MemoryShareController
@@ -48,8 +30,8 @@ export interface MemoryShareInjected {
 type Shared = InjectFace<MemoryShareInjected>
 type HeaderProps = PropsRuntime<'conversation.session.header.actions'> & Shared
 type PreviewProps = PropsRuntime<'conversation.input.dock'> & Shared & { input: { readonly draft: string } }
-type SidebarSessionLeadingProps = PropsRuntime<'sidebar.workspaces.session.leading'> & Shared
-type SidebarOverlayProps = PropsRuntime<'sidebar.workspaces.overlay'> & Shared
+type SidebarSessionLeadingProps = PropsRuntime<'sidebar.workspaces.session.row.action'> & Shared
+type SidebarOverlayProps = PropsRuntime<'sidebar.workspaces.header.action'> & Shared
 
 const MEMORY_TYPE_OPTIONS = [
   ['fact', '事实'], ['decision', '决策'], ['constraint', '约束'], ['preference', '偏好'],
@@ -66,7 +48,8 @@ function useShare(controller: MemoryShareController) {
 }
 
 /** Checkbox that adds one visible sidebar Session to a user-controlled batch. */
-export function MemorySidebarSessionLeading({ controller, sessionId, title }: SidebarSessionLeadingProps) {
+export function MemorySidebarSessionLeading({ controller, sessionId, displayTitle }: SidebarSessionLeadingProps) {
+  const title = displayTitle || String(sessionId)
   const selected = useShare(controller).sidebarSessions[sessionId] !== undefined
   return <input
     className={css.rowCheckbox}
@@ -81,8 +64,16 @@ export function MemorySidebarSessionLeading({ controller, sessionId, title }: Si
 }
 
 /** Persistent action tray for creating a memory space from selected sidebar Sessions. */
-export function MemorySidebarSelectionTray({ controller }: SidebarOverlayProps) {
-  const selected = Object.values(useShare(controller).sidebarSessions)
+export function MemorySidebarSelectionTray({ controller, remote, useSessions, useWorkspaces }: SidebarOverlayProps) {
+  const { sidebarSessions, dialog } = useShare(controller)
+  const selected = Object.values(sidebarSessions)
+  // In DSH 0.4 a new blank tab has no conversation header. Anchor batch
+  // creation to the workspace instead, so the owner can be a different tab.
+  if (dialog?.kind === 'connect' && dialog.createNew && dialog.sessions[0] !== undefined) {
+    return <ConnectDialog controller={controller} remote={remote} governing={dialog.sessions[0]}
+      initialSessions={dialog.sessions} preferredSpaceName={undefined} createNew
+      useSessions={useSessions} useWorkspaces={useWorkspaces} />
+  }
   if (selected.length === 0) return null
   return <aside className={css.selectionTray} data-memory-session-selection role="status" aria-live="polite">
     <div className={css.selectionSummary}><strong>已选择 {selected.length} 个会话</strong><span>{selected.length < 2 ? '请再选择至少一个会话' : `“${selected[0]?.title ?? ''}”将作为空间所有者`}</span></div>
@@ -97,13 +88,12 @@ function currentSession(useSessions: HeaderProps['useSessions'], sessionId: Sess
 
 /** Open the current Session's memory governance panel and host plugin-owned dialogs. */
 export function MemoryShareHeaderButton({
-  controller, remote, sessionId, useSession, useSessions, useWorkspaces,
+  controller, remote, sessionId, useChat, useSessions, useWorkspaces,
 }: HeaderProps) {
   const session = currentSession(useSessions, sessionId)
-  const nodes = useSession(snapshot => snapshot.nodes)
   return <>
     <button className={css.headerButton} type="button" data-memory-spaces-open onClick={() => { controller.open(session) }}><span className={css.memoryMark}>M</span>记忆空间</button>
-    <MemoryShareOverlay controller={controller} remote={remote} nodes={nodes} useSessions={useSessions} useWorkspaces={useWorkspaces} />
+    <MemoryShareOverlay controller={controller} remote={remote} current={sessionId} useChat={useChat} useSessions={useSessions} useWorkspaces={useWorkspaces} />
   </>
 }
 
@@ -152,17 +142,17 @@ export function MemoryInjectionPreview({ remote, sessionId, input }: PreviewProp
 }
 
 interface MemoryShareOverlayProps extends Shared {
-  readonly nodes: readonly ConversationNode[]
+  readonly current: SessionId
+  readonly useChat: HeaderProps['useChat']
   readonly useSessions: HeaderProps['useSessions']
   readonly useWorkspaces: HeaderProps['useWorkspaces']
 }
 
 /** Plugin-owned dialogs mounted beside the official Session-header entry. */
 function MemoryShareOverlay({
-  controller, remote, nodes, useSessions, useWorkspaces,
+  controller, remote, current, useChat, useSessions, useWorkspaces,
 }: MemoryShareOverlayProps) {
   const state = useShare(controller)
-  const current = useSessions(snapshot => snapshot.current)
   const [incoming, setIncoming] = useState<{ token: string; view: IncomingLinkView } | null>(null)
   const [incomingBusy, setIncomingBusy] = useState(false)
   const [incomingError, setIncomingError] = useState('')
@@ -194,14 +184,14 @@ function MemoryShareOverlay({
     finally { setIncomingBusy(false) }
   }
   return <>
-    {state.dialog?.kind === 'manage' && state.dialog.sessions[0] !== undefined && <GovernanceDialog key={state.dialog.sessions[0].sessionId} controller={controller} remote={remote} session={state.dialog.sessions[0]} useSessions={useSessions} useWorkspaces={useWorkspaces} />}
-    {state.dialog?.kind === 'connect' && state.dialog.sessions[0] !== undefined && <ConnectDialog controller={controller} remote={remote} governing={state.dialog.sessions[0]} initialSessions={state.dialog.sessions} preferredSpaceName={state.dialog.spaceName} createNew={state.dialog.createNew ?? false} useSessions={useSessions} useWorkspaces={useWorkspaces} />}
-    {state.dialog?.kind === 'snapshot' && state.dialog.sessions[0] !== undefined && <SnapshotDialog controller={controller} remote={remote} session={state.dialog.sessions[0]} nodes={nodes} selectedMessages={state.messages} />}
-    <Modal open={incoming !== null || incomingError !== ''} onClose={dismissIncoming} title="打开只读会话快照" description="此链接只提供所选对话的只读副本，不会成为记忆来源，也不会让会话使用空间记忆。" footer={incoming === null ? <Button variant="primary" onClick={dismissIncoming}>关闭</Button> : <><Button variant="outline" onClick={dismissIncoming}>取消</Button><Button variant="primary" disabled={incomingBusy} onClick={() => { void openIncoming() }}>查看快照</Button></>}>
+    {state.dialog?.kind === 'manage' && state.dialog.sessions[0]?.sessionId === current && <GovernanceDialog key={state.dialog.sessions[0].sessionId} controller={controller} remote={remote} session={state.dialog.sessions[0]} useSessions={useSessions} useWorkspaces={useWorkspaces} />}
+    {state.dialog?.kind === 'connect' && !state.dialog.createNew && state.dialog.sessions[0]?.sessionId === current && <ConnectDialog controller={controller} remote={remote} governing={state.dialog.sessions[0]} initialSessions={state.dialog.sessions} preferredSpaceName={state.dialog.spaceName} createNew={false} useSessions={useSessions} useWorkspaces={useWorkspaces} />}
+    {state.dialog?.kind === 'snapshot' && state.dialog.sessions[0]?.sessionId === current && <SnapshotDialog controller={controller} remote={remote} session={state.dialog.sessions[0]} useChat={useChat} selectedMessages={state.messages} />}
+    <Modal closeLabel="关闭" open={incoming !== null || incomingError !== ''} onClose={dismissIncoming} title="打开只读会话快照" description="此链接只提供所选对话的只读副本，不会成为记忆来源，也不会让会话使用空间记忆。" footer={incoming === null ? <Button variant="primary" onClick={dismissIncoming}>关闭</Button> : <><Button variant="outline" onClick={dismissIncoming}>取消</Button><Button variant="primary" disabled={incomingBusy} onClick={() => { void openIncoming() }}>查看快照</Button></>}>
       {incoming !== null && <div className={css.summaryCard}><p><strong>有效期至</strong><span>{new Date(incoming.view.link.expiresAt).toLocaleString('zh-CN')}</span></p><p><strong>已打开次数</strong><span>{incoming.view.link.useCount} / {incoming.view.link.maxUses}</span></p></div>}
       {incomingError !== '' && <p className={css.error} role="alert">{incomingError}</p>}
     </Modal>
-    <Modal open={opened !== null} onClose={dismissIncoming} title="分享的对话快照" footer={<Button variant="primary" onClick={dismissIncoming}>完成</Button>} contentClassName={css.snapshotModal ?? ''}>
+    <Modal closeLabel="关闭" open={opened !== null} onClose={dismissIncoming} title="分享的对话快照" footer={<Button variant="primary" onClick={dismissIncoming}>完成</Button>} contentClassName={css.snapshotModal ?? ''}>
       {opened?.snapshots.map((snapshot, index) => <section className={css.snapshot} key={`${snapshot.title}-${index}`}><h3>{snapshot.title}</h3><pre>{snapshot.content}</pre></section>)}
     </Modal>
   </>
@@ -259,7 +249,7 @@ function GovernanceDialog({ controller, remote, session, useSessions, useWorkspa
       workspace: workspace?.title ?? '未归属工作区',
     }
   }
-  return <Modal open onClose={() => { controller.close() }} title="记忆空间管理" description={`当前治理会话：${session.title}。记忆来源与使用会话相互独立，任何操作都不会删除原始 DSH 会话。`} className={css.governanceModal ?? ''} contentClassName={css.governanceContent ?? ''} footer={<Button variant="primary" data-memory-spaces-done onClick={() => { controller.close() }}>完成</Button>}>
+  return <Modal closeLabel="关闭" open onClose={() => { controller.close() }} title="记忆空间管理" description={`当前治理会话：${session.title}。记忆来源与使用会话相互独立，任何操作都不会删除原始 DSH 会话。`} className={css.governanceModal ?? ''} contentClassName={css.governanceContent ?? ''} footer={<Button variant="primary" data-memory-spaces-done onClick={() => { controller.close() }}>完成</Button>}>
     <div className={css.governance} data-memory-spaces-governance>
       <section className={css.managerToolbar}><div><h3>当前会话内容</h3><p>在插件管理器中多选已加载的用户和模型消息，再保存为可追溯记忆或创建只读快照。</p></div><Button variant="outline" icon={<IconShareOutline16 />} onClick={() => { controller.openSnapshot(session) }}>选择历史对话…</Button></section>
       <section className={css.createSpace}><div><h3>新建空间</h3><p>创建后，当前会话成为所有者，并默认自动使用空间记忆。</p></div><div className={css.inlineForm}><Input value={spaceName} data-memory-space-name placeholder="空间名称" onChange={event => { setSpaceName(event.currentTarget.value) }} /><Button variant="outline" data-memory-space-create disabled={busy || spaceName.trim() === ''} onClick={() => { void create() }}>创建</Button></div></section>
@@ -497,7 +487,7 @@ function ConnectDialog({
     finally { setBusy(false) }
   }
   const targetCount = selectedSessions.length
-  return <Modal open onClose={() => { controller.close() }} title="把会话连接到记忆空间" description={`当前会话“${governing.title}”负责治理。可跨工作区选择多个本地会话。`} className={css.dialogModal ?? ''} contentClassName={css.dialogContent ?? ''} footer={done ? <Button variant="primary" onClick={() => { controller.clear() }}>完成</Button> : <><Button variant="outline" onClick={() => { controller.close() }}>取消</Button><Button variant="primary" disabled={busy || !acknowledged || spaceName.trim() === '' || targetCount === 0} onClick={() => { void submit() }}>{busy ? '正在连接…' : `连接 ${targetCount} 个会话`}</Button></>}>
+  return <Modal closeLabel="关闭" open onClose={() => { controller.close() }} title="把会话连接到记忆空间" description={`当前会话“${governing.title}”负责治理。可跨工作区选择多个本地会话。`} className={css.dialogModal ?? ''} contentClassName={css.dialogContent ?? ''} footer={done ? <Button variant="primary" onClick={() => { controller.clear() }}>完成</Button> : <><Button variant="outline" onClick={() => { controller.close() }}>取消</Button><Button variant="primary" disabled={busy || !acknowledged || spaceName.trim() === '' || targetCount === 0} onClick={() => { void submit() }}>{busy ? '正在连接…' : `连接 ${targetCount} 个会话`}</Button></>}>
     {done ? <div className={css.success}><div className={css.successIcon}><IconCheckOutline14 size={18} /></div><h3>{targetCount} 个会话已连接</h3><p>{relation === 'source' ? `它们已成为“${spaceName}”的记忆来源。${importHistory ? '所选历史已经分别总结并导入。' : '既有历史没有被复制，后续内容也不会自动写入。'}` : `它们现在以“${useModeLabel(mode)}”方式使用“${spaceName}”的记忆。`}</p></div> : <div className={css.form}>
       <fieldset className={css.section}><legend>选择会话</legend><Input value={query} placeholder="按会话标题搜索" onChange={event => { setQuery(event.currentTarget.value) }} /><div className={css.sessionPicker} role="group" aria-label="可连接的本地会话">{availableSessions.length === 0 && <p className={css.empty}>没有匹配的可连接会话。</p>}{availableSessions.map(summary => { const workspace = workspaceState.items.find(item => item.sessionIds.includes(summary.id)); return <label className={css.sessionChoice} key={summary.id} data-selected={selectedIds.includes(summary.id) || undefined}><input type="checkbox" checked={selectedIds.includes(summary.id)} onChange={() => { toggleSession(summary.id) }} /><span><strong>{summary.displayTitle}</strong><small>{workspace?.title ?? '未归属工作区'} · {shortId(summary.id)}{summary.blank ? ' · 空白会话' : ''}</small></span></label> })}</div><p className={css.inlineHint}>已选择 {targetCount} 个会话。此处只建立关系，不删除或移动原始会话。</p></fieldset>
       <fieldset className={css.section}><legend>空间</legend><Radio label="使用当前会话拥有的空间" checked={choice === 'existing'} disabled={(state?.ownedSpaces.length ?? 0) === 0} onChange={() => { setChoice('existing'); setSpaceName(state?.ownedSpaces[0]?.name ?? '') }} />{choice === 'existing' && <select className={css.select} value={spaceName} onChange={event => { setSpaceName(event.currentTarget.value) }}>{state?.ownedSpaces.map(space => <option key={space.id} value={space.name}>{space.name}</option>)}</select>}<Radio label="新建记忆空间后连接" checked={choice === 'new'} onChange={() => { setChoice('new'); setSpaceName('') }} />{choice === 'new' && <Input value={spaceName} placeholder="新空间名称" onChange={event => { setSpaceName(event.currentTarget.value) }} />}</fieldset>
@@ -508,10 +498,11 @@ function ConnectDialog({
   </Modal>
 }
 
-function SnapshotDialog({ controller, remote, session, nodes, selectedMessages }: { controller: MemoryShareController; remote: ClientRemote; session: SelectedSession; nodes: readonly ConversationNode[]; selectedMessages: Readonly<Record<string, Readonly<Record<number, { seq: number; text?: string }>>>> }) {
+function SnapshotDialog({ controller, remote, session, useChat, selectedMessages }: { controller: MemoryShareController; remote: ClientRemote; session: SelectedSession; useChat: HeaderProps['useChat']; selectedMessages: Readonly<Record<string, Readonly<Record<number, { seq: number; text?: string }>>>> }) {
   const first = session
   const sessions = [session]
-  const selectableMessages = useMemo(() => projectSelectableMessages(nodes), [nodes])
+  const chat = useChat(snapshot => snapshot)
+  const selectableMessages = useMemo(() => projectSelectableMessages(chat), [chat])
   const totalSelected = countSelectedMessages(selectedMessages)
   const [tab, setTab] = useState<'save' | 'link'>(totalSelected > 0 ? 'save' : 'link')
   const [state, setState] = useState<MemoryGovernanceState | null>(null)
@@ -544,7 +535,7 @@ function SnapshotDialog({ controller, remote, session, nodes, selectedMessages }
   }
   const sourceSpaces = state?.spaces.filter(space => space.source !== undefined || space.space.ownerSessionId === first?.sessionId) ?? []
   const canSubmit = acknowledged && !busy && first !== undefined && totalSelected > 0 && (tab === 'link' || (spaceName !== '' && content.trim() !== ''))
-  return <Modal open onClose={() => { controller.close() }} title="保存或分享所选对话" description={totalSelected > 0 ? `精确选择了 ${totalSelected} 条对话。` : '请先选择至少一条具体消息；插件不会隐式分享整段会话历史。'} className={css.dialogModal ?? ''} contentClassName={css.dialogContent ?? ''} footer={completion === null ? <><Button variant="outline" onClick={() => { controller.close() }}>取消</Button><Button variant="primary" disabled={!canSubmit} onClick={() => { void (tab === 'save' ? save() : createLink()) }}>{busy ? '正在处理…' : tab === 'save' ? '保存到记忆空间' : '创建只读链接'}</Button></> : completion.kind === 'link' ? <><Button variant="outline" onClick={() => { controller.clear() }}>完成</Button><Button variant="primary" icon={<IconCopyOutline16 />} onClick={() => { void writeClipboard(completion.url).then(setCopied) }}>{copied ? '已复制' : '复制链接'}</Button></> : <Button variant="primary" onClick={() => { controller.clear() }}>完成</Button>}>
+  return <Modal closeLabel="关闭" open onClose={() => { controller.close() }} title="保存或分享所选对话" description={totalSelected > 0 ? `精确选择了 ${totalSelected} 条对话。` : '请先选择至少一条具体消息；插件不会隐式分享整段会话历史。'} className={css.dialogModal ?? ''} contentClassName={css.dialogContent ?? ''} footer={completion === null ? <><Button variant="outline" onClick={() => { controller.close() }}>取消</Button><Button variant="primary" disabled={!canSubmit} onClick={() => { void (tab === 'save' ? save() : createLink()) }}>{busy ? '正在处理…' : tab === 'save' ? '保存到记忆空间' : '创建只读链接'}</Button></> : completion.kind === 'link' ? <><Button variant="outline" onClick={() => { controller.clear() }}>完成</Button><Button variant="primary" icon={<IconCopyOutline16 />} onClick={() => { void writeClipboard(completion.url).then(setCopied) }}>{copied ? '已复制' : '复制链接'}</Button></> : <Button variant="primary" onClick={() => { controller.clear() }}>完成</Button>}>
     {completion === null ? <div className={css.form}>
       <fieldset className={css.section}><legend>选择当前会话的历史消息</legend><div className={css.messagePicker} role="group" aria-label="当前会话中可选择的历史消息">{selectableMessages.length === 0 && <p className={css.empty}>当前已加载记录中没有可选择的用户或模型消息。</p>}{selectableMessages.map(message => { const selected = selectedMessages[session.sessionId]?.[message.seq] !== undefined; return <label className={css.messageChoice} key={`${message.role}-${message.seq}`} data-selected={selected || undefined}><input type="checkbox" checked={selected} onChange={() => { controller.toggleMessage(session, { seq: message.seq, text: message.text }) }} /><span className={css.messageRole}>{message.role === 'user' ? '用户' : '模型'}</span><span><strong>{message.text}</strong><small>seq {message.seq} · {formatTime(message.time)}</small></span></label> })}</div><p className={css.inlineHint}>这里只显示当前浏览器已加载的历史。需要选择更早消息时，先返回会话向上加载历史，再重新打开此窗口。</p></fieldset>
       <div className={css.tabs}><button type="button" data-active={tab === 'save' || undefined} disabled={totalSelected === 0} onClick={() => { setTab('save') }}>保存为可追溯记忆</button><button type="button" data-active={tab === 'link' || undefined} onClick={() => { setTab('link') }}><IconLinkOutline16 size={14} />只读会话链接</button></div>
@@ -556,21 +547,6 @@ function SnapshotDialog({ controller, remote, session, nodes, selectedMessages }
 
 function SensitiveNotice({ action }: { action: string }) { return <div className={css.securityNotice}><IconWarningOutline16 size={18} /><div><strong>{action}检查内容</strong><p>不要包含 API Key、密码、私钥、访问令牌、身份证件或其他私密敏感信息。系统也会检测常见凭据格式。</p></div></div> }
 function Radio({ label, checked, disabled = false, onChange }: { label: string; checked: boolean; disabled?: boolean; onChange: () => void }) { return <label className={css.radio}><input type="radio" checked={checked} disabled={disabled} onChange={onChange} />{label}</label> }
-interface SelectableConversationMessage { readonly seq: number; readonly time: number; readonly role: 'user' | 'assistant'; readonly text: string }
-function projectSelectableMessages(nodes: readonly ConversationNode[]): SelectableConversationMessage[] {
-  const projected: SelectableConversationMessage[] = []
-  for (const node of nodes) {
-    if (node.kind === 'user' || node.kind === 'steering') {
-      const text = node.content.flatMap(block => block.type === 'text' ? [block.text] : []).join('\n').trim()
-      if (text !== '') projected.push({ seq: node.seq, time: node.time, role: 'user', text })
-      continue
-    }
-    if (node.kind !== 'assistant' || node.messageId === undefined) continue
-    const text = node.blocks.flatMap(block => block.kind === 'text' ? [block.text] : []).join('\n').trim()
-    if (text !== '') projected.push({ seq: node.seq, time: node.time, role: 'assistant', text })
-  }
-  return projected
-}
 function selectedSeqs(selected: Readonly<Record<string, Readonly<Record<number, { seq: number }>>>>, sessionId: SessionId): number[] | undefined { const messages = selected[sessionId]; if (messages === undefined) return; const seqs = Object.values(messages).map(message => message.seq).sort((left, right) => left - right); return seqs.length === 0 ? undefined : seqs }
 function countSelectedMessages(selected: Readonly<Record<string, Readonly<Record<number, unknown>>>>): number { return Object.values(selected).reduce((count, messages) => count + Object.keys(messages).length, 0) }
 function selectedText(selected: Readonly<Record<string, Readonly<Record<number, { text?: string }>>>>): string { return Object.values(selected).flatMap(messages => Object.values(messages)).map(message => message.text?.trim()).filter((text): text is string => text !== undefined && text !== '').join('\n\n') }

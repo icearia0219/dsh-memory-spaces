@@ -2,7 +2,7 @@
 
 English | [中文](README.zh.md)
 
-[![CI](https://github.com/icearia0219/dsh-memory-spaces/actions/workflows/ci.yml/badge.svg)](https://github.com/icearia0219/dsh-memory-spaces/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/dsh-memory-spaces)](https://www.npmjs.com/package/dsh-memory-spaces) ![DSH compatibility: current releases verified](https://img.shields.io/badge/DSH-current%20releases%20verified-brightgreen) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/icearia0219/dsh-memory-spaces/actions/workflows/ci.yml/badge.svg)](https://github.com/icearia0219/dsh-memory-spaces/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/dsh-memory-spaces)](https://www.npmjs.com/package/dsh-memory-spaces) [![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-blue)](docs/DSH_COMPATIBILITY.md) [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **Private by default. Shared by explicit membership.**
 
@@ -41,17 +41,18 @@ History import is an explicit human command, and its generated summary remains v
 
 ## Quick start
 
-Install the published package at an exact version into an existing Web Profile:
+For stock DSH `0.4.0-rc.1`, use Node.js `^24.22.3 || >=26.13.1` and plugin `0.2.0`. Check the npm version before installing into a Web Profile.
 
 ```powershell
-dsh plugin --profile web add dsh-memory-spaces@0.1.1
+npm view dsh-memory-spaces@0.2.0 version
+dsh plugin --profile web add dsh-memory-spaces@0.2.0
 dsh --profile web --dump-config
 dsh web
 ```
 
 Open a Session, select **Memory spaces**, create a space, explicitly save selected messages, and connect another local Session as a consumer. Before sending a matching prompt, inspect or suppress the candidate memories in the composer.
 
-The package targets stock DSH aggregate releases `>=0.1.5-rc.3 <0.2.0`; `0.1.5-rc.3` and `0.1.7-rc.2` have fresh-install compatibility evidence. Read [DSH compatibility](docs/DSH_COMPATIBILITY.md) for exact evidence and [Compatibility, upgrades, and removal](#compatibility-upgrades-and-removal) before changing an existing installation.
+On DSH `0.1.5-rc.3` or `0.1.7-rc.2`, keep `dsh-memory-spaces@0.1.1`. Other DSH versions are unverified. See [DSH compatibility](docs/DSH_COMPATIBILITY.md) and [upgrade instructions](#compatibility-upgrades-and-removal) before changing a Profile.
 
 ## Safety at a glance
 
@@ -65,10 +66,10 @@ Read [Security and privacy](#security-and-privacy), the [threat model](docs/THRE
 
 ## Early Adopters Wanted
 
-Version 0.1.1 needs real-world installation and workflow reports beyond the automated compatibility matrix. Testing is especially useful for:
+Please share installation and workflow reports for version 0.2.0. We are particularly interested in these environments and workflows.
 
 - Windows, macOS, and Linux;
-- different DSH release-candidate versions within the declared compatibility range;
+- fresh Web Profiles and upgrades with an existing local database,
 - Chinese and English Sessions;
 - spaces containing large numbers of memories; and
 - multiple DSH Profiles on one machine.
@@ -77,7 +78,7 @@ Please use the [installation feedback form](https://github.com/icearia0219/dsh-m
 
 ## Behavior
 
-The Host plugin requires `ctx.agents`, `ctx.commands`, and `ctx.llm`. It opens a schema-versioned SQLite database, maintains an FTS5 trigram index of active memory versions, registers human `/memory` operations plus browser-private governance and snapshot transports, and contributes conditional context at `agent/pre-step`. The client uses published DSH Session-header and composer slots. DSH builds that declare the additive Workspace-row slots also show Session checkboxes and a batch tray for creating a new space; the header dialog remains the fallback. Plugin-owned dialogs provide cross-workspace Session selection, per-message selection, selected-content saving, and a pre-send injection preview without modifying the DSH source tree.
+The Host plugin requires `ctx.agents`, `ctx.commands`, and `ctx.llm`. It opens a schema-versioned SQLite database, maintains an FTS5 trigram index of active memory versions, registers human `/memory` operations plus browser-private governance and snapshot transports, and contributes conditional context at `agent/pre-step`. The client uses the DSH Session header and composer, plus Workspace row actions and the Workspace header for batch selection. Plugin-owned dialogs provide cross-workspace Session selection, per-message selection, selected-content saving, and a pre-send injection preview without modifying the DSH source tree.
 
 Every memory version records its space, lifecycle status, version chain, source Session id and title, source event range, creation time, manual or model-extracted method, retained source-message excerpts, and recent answers that received it. Creating a new version marks the former active version in that chain `superseded`. Recall and injection use only `active` versions; all other states remain visible for audit.
 
@@ -107,7 +108,7 @@ The owner can add or remove multiple sources and consumers independently. A cons
 ## Try governed sharing
 
 1. Open Session A and select **Memory spaces** in the Session header.
-2. Create `Sellora`. Session A becomes the owner and automatically uses the space. On DSH builds with Workspace-row extension slots, you may instead select at least two Sessions in the sidebar and choose **Create memory space**; the first selected Session becomes the owner.
+2. Create `Sellora`. Session A owns the space and uses it automatically. You can also hover over two existing Session rows in the sidebar, select their checkboxes and choose **Create memory space**. The first selected Session owns the space.
 3. In the manager, select **Select conversation history…**, choose loaded user or model messages, and save a `constraint` such as “UI changes must not alter business APIs, routes, permissions, or data structures.” Review the sensitive-content warning first.
 4. Make Session B use the memory: open `Sellora`, select **Connect other Sessions…**, find B across the listed Workspaces, choose **Use space memories**, and select automatic, confirmation, or paused mode.
 5. Make Session B contribute instead: use the same dialog and choose **Memory source**. Optionally summarize and import its existing history. Without that checkbox, neither existing history nor future conversation is copied.
@@ -169,9 +170,9 @@ Schema version 4 stores independent source and consumer tables. A version 3 data
 
 ## Compatibility, upgrades, and removal
 
-The package supports stock DeepSeek Harness aggregate releases in the range `>=0.1.5-rc.3 <0.2.0` and is verified against `0.1.5-rc.3` and `0.1.7-rc.2`. It registers only published client slots and does not require a fork or patch of the official repository. The sidebar batch selector appears only when the installed DSH declares the published Workspace-row leading and overlay slots; the Memory spaces header flow works without them.
+Plugin `0.2.0` targets the published Web extension points in DSH `0.4.0-rc.1`. It uses the Chat node store, the command Remote, Session event projections and the scoped memory message source. DSH `0.4.0-rc.1` rejects plugin `0.1.1` during installation. Use a matching pair without a version exemption.
 
-The published npm package is prebuilt and is the recommended install source. Follow [Quick start](#quick-start) and install an exact version so upgrades remain deliberate.
+For a legacy DSH `0.1.5-rc.3` or `0.1.7-rc.2` installation, use `dsh plugin --profile web add dsh-memory-spaces@0.1.1`. Back up your database before switching versions. Version `0.2.0` keeps the existing SQLite schema.
 
 Install the current GitHub source only when you intend to build the selected commit locally:
 

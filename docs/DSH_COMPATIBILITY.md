@@ -1,20 +1,27 @@
 # DSH compatibility
 
-Version 0.1.1 supports stock DSH aggregate releases `>=0.1.5-rc.3 <0.2.0`. The component package peer ranges begin earlier because DSH component versions are not released in lockstep; those resolver constraints are not a promise that every older aggregate can boot the plugin. Exact fresh-install evidence is the authority for aggregate compatibility.
+Use the matching host and plugin versions. Check the host with `dsh --version` before installing. The build of plugin `0.2.0` and the stock DSH Web host require Node.js `^24.22.3 || >=26.13.1`.
 
-| DSH aggregate | Evidence date | Fresh tarball | Dump config | Web mount | Browser core flow | Source link and uninstall | Status |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `0.1.5-rc.3` | 2026-09-26 | PASS | PASS | PASS | PASS | PASS | Supported npm `latest` |
-| `0.1.7-rc.2` | 2026-09-26 | PASS | PASS | PASS | PASS | PASS | Supported npm `next` |
+| Stock DSH | Plugin | Local verification date |
+| --- | --- | --- |
+| `0.4.0-rc.1` | `0.2.0` | 2026-12-29 |
+| `0.1.7-rc.2` | `0.1.1` | 2026-09-26 |
+| `0.1.5-rc.3` | `0.1.1` | 2026-09-26 |
 
-The browser core flow opens stock DSH Web, submits `/memory list`, opens the manager, creates an isolated `CiSpace-*`, saves one memory, stages it from a matching draft, observes a positive token estimate, suppresses it, observes a zero preview count, and deletes the space. The hosted workflow additionally repeats the mount, uninstalls the tarball, verifies absence from the composed Profile, installs linked source, remounts it, and uninstalls it. Both supported versions passed the complete `v0.1.1` tag workflow on 2026-09-26.
+These are exact pairs. The two older rows document historical tests for [v0.1.1](https://github.com/icearia0219/dsh-memory-spaces/releases/tag/v0.1.1). Recheck the host contracts, fresh install and real browser flow before changing the supported versions.
 
-DSH `0.1.0-rc.6` and `0.1.0-rc.7` passed the v0.1.0 matrix on 2026-08-25, but that historical result is not current support evidence. On 2026-09-26, fresh Windows and Ubuntu installs of both aggregates terminated in DSH's own `watchUserPatches` startup path with `user patch-layer watching requires the Cordis HMR service`, after printing the Web URL and before the plugin could activate. Version 0.1.1 therefore stops claiming or gating on those aggregates rather than hiding the host failure with a compatibility shim.
+## What changed for DSH 0.4
 
-Current DSH publishes `uiConversation.events`, exposes Session event accessors, expects an attachments argument for command execution, and no longer exports several rc.7 UI primitives. The plugin selects the available conversation-event registry, reads the current Session API, supplies the attachments argument, and owns its small icons and command-text rendering. Narrow legacy fallbacks remain tested for installations whose host can still boot, but they do not extend the supported aggregate range.
+An unmodified `0.1.1` tarball was rejected and rolled back by DSH `0.4.0-rc.1` during installation. The session surface subpath and client runtime used by the old package are no longer available. For an existing Profile, stop Web and [back up the database](BACKUP_AND_RECOVERY.md) before upgrading. Install the matching package without a version exemption. The SQLite schema is unchanged.
 
-The client uses the published `conversation.chat.node`, `conversation.session.header.actions`, `conversation.input.dock`, and `conversation.chat.commandview` slots. DSH `0.1.5-rc.3` and `0.1.7-rc.2` do not publish the optional `sidebar.workspaces.session.leading` and `sidebar.workspaces.overlay` slots, so the title-bar flow is the real-mount entry and the sidebar enhancement remains dormant.
+Plugin `0.2.0` reads committed Session projections, identifies recalls using its own message source, and dispatches each command once with the required attachments argument. The client uses the public Chat node store and the `uiConversation.events` registry. The Session header, composer, sidebar row actions and Workspace header provide the controls. Blank Sessions do not expose row actions.
 
-The source-link flow requires `DSH_MEMORY_SPACES_DATABASE_PATH` to name an absolute file under the intended Profile. A linked checkout is outside that Profile, so the plugin fails rather than guessing a shared storage owner. Tarball installation resolves the owning Profile automatically.
+## Verification
 
-The public repository runs Ubuntu, Windows, and macOS package tests on Node 22.19 and 24. It separately installs exact stock DSH `0.1.5-rc.3` and `0.1.7-rc.2` artifacts on Ubuntu and executes the complete mount workflow. Authenticated Web URLs are discovered from the server readiness line, and retained logs redact the bearer query token. Every release tag invokes this reusable matrix before npm publication; an earlier green commit does not validate later changes.
+The Windows check used Node.js 24.22.3, pnpm 11.22.0, the published `@deepseek-ai/dsh@0.4.0-rc.1` host and headless Chromium. A fresh local tarball was added to an isolated Web Profile. The check ran `dsh --profile web --dump-config`, launched Web, and verified that the boot manifest and client bundle loaded. The browser workflow created a space, saved a constraint, staged a matching draft, checked the positive token estimate, suppressed the memory and deleted the test space.
+
+A separate local test used two synthetic Sessions and a loopback Messages API fixture. Session B started without a relationship. Session A granted B consumer access and saved a unique marker. Suppressing B's preview kept that marker out of the next model request. Accepting the next preview included the marker. After A revoked access, B's next matching draft found zero new memories. Revocation does not remove prior messages from the model history. No live provider account was used.
+
+For a reproducible package check, run `pnpm install --frozen-lockfile`, `pnpm test` and `pnpm package:check`. The [CI real-mount job](../.github/workflows/ci.yml) includes the exact installation commands, synthetic workspace setup, browser workflow, restart, removal and linked-source check. Its placeholder provider settings are only for UI testing. The two-Session provider probe above is separate from CI.
+
+A linked checkout needs an absolute `DSH_MEMORY_SPACES_DATABASE_PATH` under the intended Profile. Tarball installations resolve the owning Profile automatically. Keep authenticated URLs, test databases and local transcripts out of source control.

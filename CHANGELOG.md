@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here. The format follows Keep a Changelog and the project uses Semantic Versioning.
 
+## [0.2.0] - 2026-12-29
+
+### Changed
+
+- Target DeepSeek Harness `0.4.0-rc.1` and its published Web UI, command, Session and message APIs. Use Node.js `^24.22.3` or `>=26.13.1`.
+- Distinguish recalled context from direct human messages when reading a conversation. Keep memory injection out of the source material for future memories.
+- Test the packaged plugin against a fresh Web profile on this exact DSH release.
+
+### Upgrade notes
+
+This release changes host compatibility. If you run DSH `0.1.5-rc.3` or `0.1.7-rc.2`, keep `dsh-memory-spaces@0.1.1`. Before upgrading, stop DSH and back up your profile and memory database. The plugin keeps SQLite schema version 4. Verify your existing spaces and sharing settings after restarting.
+
 ## [0.1.1] - 2026-09-26
 
 ### Fixed

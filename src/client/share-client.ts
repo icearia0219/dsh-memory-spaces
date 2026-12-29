@@ -1,8 +1,8 @@
 /** Browser encoding and Remote command helpers for memory share operations. */
 
-import type { SessionId } from '@deepseek-ai/dsh-client-runtime/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 import type { ClientRemote } from '@deepseek-ai/dsh-api-remotes/client'
-import { executeCommandCompat } from './execute-command.ts'
+import { executeCommand } from './execute-command.ts'
 
 const MEMORY_SHARE_RESULT_PREFIX = 'DSH_MEMORY_SHARE_V1:'
 
@@ -29,7 +29,7 @@ export async function executeShare(
   operation: string,
   payload: object,
 ): Promise<unknown> {
-  const result = await executeCommandCompat(
+  const result = await executeCommand(
     remote,
     sessionId,
     `/memory-share ${operation} ${encodeSharePayload(payload)}`,
@@ -46,7 +46,7 @@ export async function executeShare(
 
 /** Execute one ordinary memory command and surface its handler failure. */
 export async function executeMemory(remote: ClientRemote, sessionId: SessionId, line: string): Promise<void> {
-  const result = await executeCommandCompat(remote, sessionId, line)
+  const result = await executeCommand(remote, sessionId, line)
   if (!result.ok) throw new Error(`${result.error.message} (${result.error.code})`)
   if (result.value === undefined) throw new Error(`无法识别命令：${line}`)
   if (result.value.result.kind === 'error') throw new Error(result.value.result.text)

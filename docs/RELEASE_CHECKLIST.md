@@ -7,7 +7,7 @@
 - Tarball inventory contains required Host/client/types/config/docs and the declared storefront screenshots, with no database, WAL/SHM, token, log, `.env`, transcript, test screenshot, cache, bundled React, or bundled DSH runtime.
 - Tarball and source installs pass in fresh profiles for every claimed DSH version.
 - `--dump-config`, Web boot, browser E2E, repeated mount, uninstall, and reinstall pass with telemetry disabled.
-- The hosted Ubuntu/Windows/macOS and Node 22/24 matrix passes; authored but unexecuted workflow files are not sufficient.
+- The hosted Ubuntu/Windows/macOS and Node 24.22.3/26.x matrix passes, along with the DSH `0.4.0-rc.1` Web workflow. Check the results for the release commit before tagging.
 - The 100,000-memory governance latency limitation remains disclosed until pagination or aggregate-specific queries land.
 - Primary UI flows pass a dedicated keyboard, screen-reader, contrast, and automated accessibility review before any conformance claim.
 - Compatibility, claim-verification, quality-audit, README, security, and backup documents match current evidence.

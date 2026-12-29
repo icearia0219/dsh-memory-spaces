@@ -1,6 +1,9 @@
 /** Browser projection for durable `/memory` input and command outcomes. */
 
-import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client'
+import type { Context as ClientContext } from '@deepseek-ai/cordis'
+import type {} from '@deepseek-ai/dsh-client-ui-session/client'
+import type {} from '@deepseek-ai/dsh-client-ui-renderer/client'
+import type {} from '@deepseek-ai/dsh-client-ui-chat/client'
 import type {} from '@deepseek-ai/dsh-api-remotes/client'
 import type {} from '@deepseek-ai/dsh-client-locale/client'
 import type {} from '@deepseek-ai/dsh-client-ui-conversation/client'
@@ -8,9 +11,6 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import { memoryCommandInputDefinition } from './memory-command-input.ts'
 import { MemoryCommandInputView } from './MemoryCommandInputView.tsx'
 import { MemoryShareCommandView, MemorySpaceUiCommandView } from './MemoryShareCommandView.tsx'
-import {
-  ConversationEventRegistryBridge, type ConversationEventRegistryLike,
-} from './conversation-events.ts'
 import { MEMORY_SPACES_CLIENT_INJECT } from './dependencies.ts'
 import {
   MemoryInjectionPreview, MemoryShareHeaderButton, MemorySidebarSelectionTray,
@@ -19,7 +19,7 @@ import {
 import { MemoryShareController } from './share-controller.ts'
 import { en, zh, type MemorySpacesKey } from './locales.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** Memory command transcript copy. */
     memorySpaces: MemorySpacesKey
@@ -38,17 +38,7 @@ export const inject = MEMORY_SPACES_CLIENT_INJECT
 export function apply(ctx: ClientContext): void {
   const controller = new MemoryShareController()
   const injected = (): MemoryShareInjected => ({ controller, remote: ctx.remote })
-  const conversationEvents = new ConversationEventRegistryBridge(memoryCommandInputDefinition)
-  ctx.inject(['uiConversation'], (scope: ClientContext) => {
-    const service = scope.get('uiConversation') as {
-      readonly events: ConversationEventRegistryLike<typeof memoryCommandInputDefinition>
-    }
-    return conversationEvents.attach('uiConversation', service.events)
-  })
-  ctx.inject(['conversationEvents'], (scope: ClientContext) => {
-    const registry = scope.get('conversationEvents') as ConversationEventRegistryLike<typeof memoryCommandInputDefinition>
-    return conversationEvents.attach('conversationEvents', registry)
-  })
+  ctx.effect(() => ctx.uiConversation.events.register(memoryCommandInputDefinition), 'memory-spaces: command input')
   ctx.effect(() => ctx.locale.register(NS, { zh, en }), 'memory-spaces: client dictionaries')
   ctx.slots.inject('conversation.chat.node', () => ctx.slots.register({
     name: 'conversation.chat.node',
@@ -61,11 +51,11 @@ export function apply(ctx: ClientContext): void {
   ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
     name: 'conversation.input.dock', id: 'memory-injection-preview', order: 25, inject: injected,
   }, MemoryInjectionPreview))
-  ctx.slots.inject('sidebar.workspaces.session.leading', () => ctx.slots.register({
-    name: 'sidebar.workspaces.session.leading', id: 'memory-spaces-session-select', order: 15, inject: injected,
+  ctx.slots.inject('sidebar.workspaces.session.row.action', () => ctx.slots.register({
+    name: 'sidebar.workspaces.session.row.action', id: 'memory-spaces-session-select', order: 15, inject: injected,
   }, MemorySidebarSessionLeading))
-  ctx.slots.inject('sidebar.workspaces.overlay', () => ctx.slots.register({
-    name: 'sidebar.workspaces.overlay', id: 'memory-spaces-selection-tray', order: 15, inject: injected,
+  ctx.slots.inject('sidebar.workspaces.header.action', () => ctx.slots.register({
+    name: 'sidebar.workspaces.header.action', id: 'memory-spaces-selection-tray', order: 15, inject: injected,
   }, MemorySidebarSelectionTray))
   ctx.slots.inject('conversation.chat.commandview', () => ctx.slots.register({
     name: 'conversation.chat.commandview', key: 'memory-share', inject: injected,

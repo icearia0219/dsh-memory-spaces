@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Version `0.1.1` is the currently supported release. The compatibility range and actual verification evidence are maintained in [DSH compatibility](docs/DSH_COMPATIBILITY.md). Unreleased source snapshots receive development testing but are not security-supported releases.
+The [latest published release](https://github.com/icearia0219/dsh-memory-spaces/releases/latest) receives security fixes. The compatibility range and actual verification evidence are maintained in [DSH compatibility](docs/DSH_COMPATIBILITY.md). Unreleased source snapshots receive development testing but are not security-supported releases.
 
 ## Reporting a vulnerability
 

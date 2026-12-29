@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { MemoryCommandInputData } from './memory-command-input.ts'
 import css from './MemoryCommandInputView.module.css'
 

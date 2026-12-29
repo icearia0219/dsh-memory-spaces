@@ -1,6 +1,6 @@
 /** Shared browser state for plugin-owned dialogs and message selection. */
 
-import type { SessionId } from '@deepseek-ai/dsh-client-runtime/client'
+import type { SessionId } from '@deepseek-ai/dsh-session/types'
 
 export interface SelectedSession {
   readonly sessionId: SessionId

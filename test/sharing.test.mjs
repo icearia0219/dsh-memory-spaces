@@ -6,6 +6,7 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { DatabaseSync } from 'node:sqlite'
 import { createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
+import { deriveEventMessage } from '@deepseek-ai/dsh-session'
 import { collectConversationShare, MemorySpaceError, MemoryStore, scanSensitiveContent } from '../lib/index.js'
 
 function createStore() {
@@ -43,11 +44,11 @@ test('conversation projection includes only selected visible text', () => {
   events[3] = {
     seq: 3, type: 'user/message', surfaceOp: 'append',
     data: createUserMessage({
-      source: { kind: 'plugin', plugin: 'memory-spaces', form: 'recall' },
+      source: { kind: 'memory-spaces', form: 'recall' },
       content: [{ type: 'text', text: 'Injected memory must not be shared.' }],
     }),
   }
-  const session = { id: 'session', eventAt: seq => events[seq], surface: { nodes: [0, 1, 2, 3] } }
+  const session = { id: 'session', eventAt: seq => events[seq], deriveEventMessage, surface: { nodes: [0, 1, 2, 3] } }
   const selected = collectConversationShare(session, {
     seqs: [0, 1, 3], includeToolResults: false, maxBytes: 8_192,
   })

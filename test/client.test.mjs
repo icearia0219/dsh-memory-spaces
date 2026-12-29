@@ -5,10 +5,10 @@ import {
   memoryCommandInputDefinition,
   memoryCommandText,
 } from '../src/client/memory-command-input.ts'
-import { ConversationEventRegistryBridge } from '../src/client/conversation-events.ts'
 import { MEMORY_SPACES_CLIENT_INJECT } from '../src/client/dependencies.ts'
-import { executeCommandCompat } from '../src/client/execute-command.ts'
+import { executeCommand } from '../src/client/execute-command.ts'
 import { connectSelectedSessions } from '../src/client/session-connection.ts'
+import { projectSelectableMessages } from '../src/client/snapshot-selection.ts'
 import { MemoryShareController } from '../src/client/share-controller.ts'
 
 const event = {
@@ -46,46 +46,15 @@ test('memory command input becomes a replayable visible chat node', () => {
 
 test('memory sharing waits for the commands Remote namespace', () => {
   assert.deepEqual(MEMORY_SPACES_CLIENT_INJECT, [
+    'uiConversation',
     'slots',
     'locale',
     'remote',
-    'remote.commands',
+    'remote:commands',
   ])
 })
 
-test('conversation event registration prefers uiConversation and falls back to the legacy service', () => {
-  const definition = { kind: 'memory-command-input' }
-  const calls = []
-  const registry = (name) => ({
-    register: (value) => {
-      assert.equal(value, definition)
-      calls.push(`register:${name}`)
-      let disposed = false
-      return () => {
-        if (disposed) return
-        disposed = true
-        calls.push(`dispose:${name}`)
-      }
-    },
-  })
-  const bridge = new ConversationEventRegistryBridge(definition)
-
-  const detachLegacy = bridge.attach('conversationEvents', registry('legacy'))
-  const detachModern = bridge.attach('uiConversation', registry('modern'))
-  detachModern()
-  detachLegacy()
-
-  assert.deepEqual(calls, [
-    'register:legacy',
-    'dispose:legacy',
-    'register:modern',
-    'dispose:modern',
-    'register:legacy',
-    'dispose:legacy',
-  ])
-})
-
-test('command transport supports attachment-aware DSH and rc.7 without replaying non-arity failures', async () => {
+test('command dispatch passes attachments once and never retries failures', async () => {
   const attachmentCalls = []
   const attachmentRemote = {
     commands: {
@@ -95,30 +64,12 @@ test('command transport supports attachment-aware DSH and rc.7 without replaying
       },
     },
   }
-  assert.deepEqual(await executeCommandCompat(attachmentRemote, 'session', '/memory list'), {
+  assert.deepEqual(await executeCommand(attachmentRemote, 'session', '/memory list'), {
     ok: true,
     value: undefined,
   })
   assert.deepEqual(attachmentCalls.map(args => args.length), [3])
   assert.deepEqual(attachmentCalls[0][2], [])
-
-  const rcSevenCalls = []
-  const rcSevenRemote = {
-    commands: {
-      execute: async (...args) => {
-        rcSevenCalls.push(args)
-        if (args.length === 3) {
-          throw new Error('client api: commands/execute expected 2 business argument(s) plus an optional AbortSignal, got 3')
-        }
-        return { ok: true, value: undefined }
-      },
-    },
-  }
-  assert.deepEqual(await executeCommandCompat(rcSevenRemote, 'session', '/memory list'), {
-    ok: true,
-    value: undefined,
-  })
-  assert.deepEqual(rcSevenCalls.map(args => args.length), [3, 2])
 
   let attempts = 0
   const failingRemote = {
@@ -130,7 +81,7 @@ test('command transport supports attachment-aware DSH and rc.7 without replaying
     },
   }
   await assert.rejects(
-    () => executeCommandCompat(failingRemote, 'session', '/memory list'),
+    () => executeCommand(failingRemote, 'session', '/memory list'),
     /network unavailable/u,
   )
   assert.equal(attempts, 1)
@@ -143,8 +94,8 @@ test('the client uses only published stock DSH slots', async () => {
     'conversation.chat.node',
     'conversation.session.header.actions',
     'conversation.input.dock',
-    'sidebar.workspaces.session.leading',
-    'sidebar.workspaces.overlay',
+    'sidebar.workspaces.session.row.action',
+    'sidebar.workspaces.header.action',
     'conversation.chat.commandview',
     'conversation.chat.commandview',
   ])
@@ -281,4 +232,24 @@ test('selected local sessions can consume a space without becoming sources', asy
   assert.match(calls[0].line, /^\/memory-space-ui add-consumer /u)
   const payload = JSON.parse(Buffer.from(calls[0].line.split(' ')[2], 'base64url').toString())
   assert.deepEqual(payload, { spaceName: 'Sellora', targetSessionId: 'session-reader', mode: 'confirm' })
+})
+
+test('the chat picker skips hidden, missing, partial and context rows, and omits reasoning', () => {
+  const text = { type: 'text', text: 'ask' }
+  const user = { kind: 'user', seq: 7, content: [text, { type: 'image' }], time: 10 }
+  const answer = {
+    kind: 'assistant', messageId: 'final', seq: 12, time: 20,
+    blocks: [{ kind: 'reasoning', text: 'private' }, { kind: 'text', text: 'reply' }],
+  }
+  const nodes = new Map([
+    ['user', { kind: 'user', visibility: 'visible', data: user }],
+    ['hidden', { kind: 'user', visibility: 'hidden', data: user }],
+    ['context', { kind: 'context', visibility: 'visible', data: user }],
+    ['partial', { kind: 'assistant-step', visibility: 'visible', data: { blocks: answer.blocks } }],
+    ['final', { kind: 'assistant-step', visibility: 'visible', data: { finalNode: answer } }],
+  ])
+  assert.deepEqual(projectSelectableMessages({ nodes, order: [...nodes.keys(), 'missing'] }), [
+    { seq: 7, time: 10, role: 'user', text: 'ask' },
+    { seq: 12, time: 20, role: 'assistant', text: 'reply' },
+  ])
 })

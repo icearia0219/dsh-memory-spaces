@@ -1,5 +1,17 @@
 # Quality audit
 
+## 0.2.0 compatibility update · 2026-12-29
+
+The earlier audit below covers version 0.1.1. Its host versions, measurements and ratings apply to that release only.
+
+On Windows with Node.js 24.22.3, the 0.2.0 test suite passed 77 tests, including 5 migration tests and 22 security tests run separately. Coverage was 97.66% of lines and 85.39% of branches. Lint, the build and package checks passed. See [DSH compatibility](DSH_COMPATIBILITY.md) for the host installation and browser checks, and [CI](https://github.com/icearia0219/dsh-memory-spaces/actions/workflows/ci.yml) for per-platform results.
+
+On Node.js 26.15.1, the Windows suite also passed all 77 tests. A fresh DSH `0.4.0-rc.1` Web profile accepted the tarball. The composed configuration included the plugin after installation and excluded it after removal.
+
+A Windows smoke benchmark on Node.js 24.22.3 with 1,000 synthetic memories, 10 spaces and 1,000 relationships passed the SQLite and FTS checks. In this run, p95 recall took 4.77 ms over 30 samples and p95 governance listing took 65.25 ms over 20 samples. These measurements do not reassess the historical 100,000-memory limitation.
+
+## 0.1.1 historical audit
+
 Audit date: 2026-09-26. Results in this report come from observed local commands or identified historical workflow runs. Authored workflows, unexecuted releases, and provider-dependent scenarios are not marked PASS.
 
 ## 1. Executive summary

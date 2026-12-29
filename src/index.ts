@@ -37,6 +37,13 @@ export type * from './types.ts'
 /** Cordis plugin name used in durable injected-message attribution. */
 export const name = 'memory-spaces'
 
+declare module '@deepseek-ai/dsh-llm/types' {
+  interface MessageSourceMap {
+    /** A memory-space recall is context, never a direct human message. */
+    'memory-spaces': { kind: 'memory-spaces'; form: 'recall' }
+  }
+}
+
 /** Agent pre-step and human command registries required by this plugin. */
 export const inject = ['agents', 'commands', 'llm']
 
@@ -195,16 +202,11 @@ export function apply(ctx: Context, config: Config): void {
       store.recordRecallUsage(rendered.memories.map(memory => memory.id), agent.id)
       sessionsInjectedThisTurn.add(agent.id)
       return {
-        kind: 'enter',
+        ...decision,
         messages: [
           createUserMessage({
             content: [{ type: 'text', text }],
-            source: {
-              kind: 'plugin',
-              plugin: name,
-              form: 'recall',
-              sections: [{ name: 'shared-memory-spaces', text }],
-            },
+            source: { kind: name, form: 'recall' },
           }),
           ...decision.messages,
         ],

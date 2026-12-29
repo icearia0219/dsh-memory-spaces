@@ -1,6 +1,6 @@
 /** Redacted transcript row for private browser share operations. */
 
-import type { CommandRowProps } from '@deepseek-ai/dsh-client-ui-conversation/client'
+import type { CommandRowProps } from '@deepseek-ai/dsh-client-ui-chat/client'
 import css from './MemoryShareCommandView.module.css'
 
 function PrivateMemoryCommandView({

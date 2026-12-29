@@ -2,7 +2,7 @@
 
 [English](README.md) | 中文
 
-[![CI](https://github.com/icearia0219/dsh-memory-spaces/actions/workflows/ci.yml/badge.svg)](https://github.com/icearia0219/dsh-memory-spaces/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/dsh-memory-spaces)](https://www.npmjs.com/package/dsh-memory-spaces) ![DSH 兼容性：当前版本已验证](https://img.shields.io/badge/DSH-current%20releases%20verified-brightgreen) [![许可证：MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![CI](https://github.com/icearia0219/dsh-memory-spaces/actions/workflows/ci.yml/badge.svg)](https://github.com/icearia0219/dsh-memory-spaces/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/dsh-memory-spaces)](https://www.npmjs.com/package/dsh-memory-spaces) [![DSH 0.4.0-rc.1](https://img.shields.io/badge/DSH-0.4.0--rc.1-blue)](docs/DSH_COMPATIBILITY.md) [![许可证：MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
 **会话默认私有，只有用户明确连接后才共享记忆。**
 
@@ -43,17 +43,18 @@
 
 ## 快速开始
 
-把已发布的明确版本安装到现有 Web Profile：
+在官方 DSH `0.4.0-rc.1` 上，请使用 Node.js `^24.22.3 || >=26.13.1` 和插件 `0.2.0`。安装到 Web Profile 前先确认 npm 版本。
 
 ```powershell
-dsh plugin --profile web add dsh-memory-spaces@0.1.1
+npm view dsh-memory-spaces@0.2.0 version
+dsh plugin --profile web add dsh-memory-spaces@0.2.0
 dsh --profile web --dump-config
 dsh web
 ```
 
 打开一个会话，选择 **记忆空间**，创建空间，明确保存所选消息，再把另一个本地会话连接为使用者。发送匹配提示词前，在输入框中检查或关闭候选记忆。
 
-本包适配官方原版 DSH 聚合包 `>=0.1.5-rc.3 <0.2.0`；`0.1.5-rc.3` 与 `0.1.7-rc.2` 都有全新安装兼容性证据。请阅读 [DSH 兼容性](docs/DSH_COMPATIBILITY.md)了解准确证据；更改现有安装前请查看[兼容性、升级与移除](#compatibility-upgrades-and-removal)。
+如果仍在使用 DSH `0.1.5-rc.3` 或 `0.1.7-rc.2`，请继续使用 `dsh-memory-spaces@0.1.1`。其他宿主版本尚未验证。更改现有 Profile 前请阅读 [DSH 兼容性](docs/DSH_COMPATIBILITY.md)和[升级说明](#compatibility-upgrades-and-removal)。
 
 ## 安全性概览
 
@@ -67,10 +68,10 @@ dsh web
 
 ## 招募早期测试者（Early Adopters Wanted）
 
-0.1.1 版本需要自动兼容性矩阵之外的真实安装和工作流反馈，尤其希望测试以下场景：
+欢迎分享 0.2.0 的安装和使用反馈，尤其是以下场景。
 
 - Windows、macOS 和 Linux；
-- 声明兼容范围内的不同 DSH RC 版本；
+- 全新 Web Profile 和带有现存本地数据库的升级安装；
 - 中文会话和英文会话；
 - 包含大量记忆的空间；
 - 同一台机器上的多个 DSH Profile。
@@ -79,7 +80,7 @@ dsh web
 
 ## 运行行为
 
-Host 插件依赖 `ctx.agents`、`ctx.commands` 和 `ctx.llm`。它打开带版本号的 SQLite 数据库，维护只包含有效记忆版本的 FTS5 trigram 索引，注册面向用户的 `/memory` 操作、浏览器私有治理与快照传输，并在 `agent/pre-step` 条件式提供上下文。客户端只使用官方 DSH 的会话标题栏和输入框扩展位；当 DSH 声明了工作区会话行的附加扩展位时，侧边栏还会显示会话复选框和批量新建空间操作条，标题栏窗口始终作为兼容入口。插件自己的窗口提供跨工作区会话多选、逐消息选择、所选内容保存和发送前注入预览，无需修改 DSH 源码。
+Host 插件依赖 `ctx.agents`、`ctx.commands` 和 `ctx.llm`。它打开带版本号的 SQLite 数据库，维护只包含有效记忆版本的 FTS5 trigram 索引，注册面向用户的 `/memory` 操作、浏览器私有治理与快照传输，并在 `agent/pre-step` 条件式提供上下文。客户端使用 DSH 会话标题栏和输入框扩展位，通过工作区会话行和标题栏操作实现批量选择。插件自己的窗口提供跨工作区会话多选、逐消息选择、所选内容保存和发送前注入预览，无需修改 DSH 源码。
 
 每个记忆版本都会记录空间、生命周期状态、版本链、来源会话 id 与标题、来源事件范围、创建时间、人工或模型提炼方式、保留的来源消息摘录，以及最近哪些回答接收了它。创建新版本会把同一版本链中原有有效版本标记为 `superseded`。回溯与注入只使用 `active` 版本；其他状态保留用于审计。
 
@@ -109,7 +110,7 @@ Host 插件依赖 `ctx.agents`、`ctx.commands` 和 `ctx.llm`。它打开带版�
 ## 体验受治理共享
 
 1. 打开会话 A，并在会话标题栏选择 **记忆空间**。
-2. 创建 `Sellora`。会话 A 成为所有者，并默认使用该空间。在提供工作区会话行扩展位的 DSH 中，也可以从侧边栏至少勾选两个会话并选择 **新建记忆空间**；第一个勾选的会话成为所有者。
+2. 创建 `Sellora`。会话 A 成为所有者，并默认使用该空间。也可以将鼠标移到侧边栏中已有的会话行上，勾选至少两个会话后选择 **新建记忆空间**。第一个勾选的会话成为所有者。
 3. 在管理器中选择 **选择历史对话…**，勾选已加载的用户或模型消息，再保存一条 `constraint`，例如“所有 UI 改造不得修改业务 API、路由、权限或数据结构”。先检查敏感内容提示。
 4. 让会话 B 使用该记忆：打开 `Sellora`，选择 **连接其他会话…**，在跨工作区列表中找到 B，再选择 **使用空间记忆** 和自动、发送前确认或暂停方式。
 5. 让会话 B 贡献内容：在同一窗口中选择 **作为记忆来源**。可选择总结并导入它的现有历史。不勾选时，既有历史和后续对话都不会被复制。
@@ -173,9 +174,9 @@ Schema 版本 4 使用独立的来源表和使用者表。放在配置目标路�
 
 ## 兼容性、升级与移除
 
-本包支持 `>=0.1.5-rc.3 <0.2.0` 范围内的官方原版 DeepSeek Harness 聚合包，并已验证 `0.1.5-rc.3` 与 `0.1.7-rc.2`。它只注册已发布的客户端扩展位，不要求 fork 或修改官方仓库。只有安装的 DSH 声明了公开的工作区会话行 leading 与 overlay 扩展位时，侧边栏批量选择器才会显示；没有这些扩展位时仍可使用标题栏的记忆空间流程。
+插件 `0.2.0` 使用 DSH `0.4.0-rc.1` 的公开 Web 扩展接口，包括聊天节点、命令调用、会话事件投影和专用的记忆消息来源。该宿主会在安装时拒绝插件 `0.1.1`。请按版本配对安装，避免使用版本豁免。
 
-已发布的 npm 包包含预构建产物，是推荐的安装来源。请按[快速开始](#quick-start)安装明确版本，以便由用户决定何时升级。
+在旧版 DSH `0.1.5-rc.3` 或 `0.1.7-rc.2` 上，使用 `dsh plugin --profile web add dsh-memory-spaces@0.1.1`。切换版本前请先备份数据库。`0.2.0` 沿用现有 SQLite 表结构。
 
 只在准备本地构建所选提交时，才直接安装当前 GitHub 源码：
 

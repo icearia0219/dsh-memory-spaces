@@ -34,7 +34,7 @@ try {
   assert.doesNotMatch(await page.locator('body').innerText(), /Failed to load plugins/iu, 'DSH Web reported a plugin boot failure')
   await dismissKnownOnboarding(page)
   if (verifyCoreFlow) {
-    await page.getByRole('button', { name: /^(新建会话|New session|New conversation)$/u }).last().click()
+    await page.getByRole('button', { name: /^(新会话|新建会话|New session|New conversation)/iu }).first().click()
     await dismissKnownOnboarding(page)
     const composer = page.locator('textarea, [contenteditable="true"]').filter({ visible: true }).last()
     await composer.waitFor({ state: 'visible', timeout: 30_000 })
@@ -76,8 +76,11 @@ try {
     const sidebarSelectorCount = await sidebarSelectors.count()
     assert.ok(!requireSidebarFlow || sidebarSelectorCount >= 2, 'sidebar did not expose at least two Session selectors')
     if (sidebarSelectorCount >= 2) {
-      await sidebarSelectors.nth(0).click()
-      await sidebarSelectors.nth(1).click()
+      for (const index of [0, 1]) {
+        const checkbox = sidebarSelectors.nth(index)
+        await checkbox.locator('xpath=ancestor::*[@role="treeitem"]').hover()
+        await checkbox.check()
+      }
       const selectionTray = page.locator('[data-memory-session-selection]')
       await selectionTray.getByText('已选择 2 个会话', { exact: true }).waitFor({ state: 'visible' })
       await selectionTray.getByRole('button', { name: '新建记忆空间' }).click()
@@ -132,7 +135,7 @@ try {
 async function dismissKnownOnboarding(page) {
   const buttonName = /^(继续|Continue|稍后配置|Configure later|Set up later)$/iu
   for (let count = 0; count < 4; count += 1) {
-    const button = page.getByRole('button', { name: buttonName }).filter({ visible: true }).first()
+    const button = page.getByRole('button', { name: buttonName, disabled: false }).filter({ visible: true }).first()
     const appeared = await button.waitFor({ state: 'visible', timeout: count === 0 ? 3_000 : 1_000 })
       .then(() => true, () => false)
     if (!appeared) return

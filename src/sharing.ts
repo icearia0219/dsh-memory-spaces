@@ -1,11 +1,10 @@
 /** Safe, exact conversation selection and credential-pattern review for sharing. */
 
 import type { ContentBlock } from '@deepseek-ai/dsh-llm'
-import type { Session, SurfaceEvent } from '@deepseek-ai/dsh-session'
-import { deriveEventMessage, isSurfaceEvent } from '@deepseek-ai/dsh-session/surface'
+import type { Session, SessionSeq } from '@deepseek-ai/dsh-session'
 import { retainUtf8Prefix } from './serialization.ts'
 import { HistoryImportError } from './history-import.ts'
-import { readSessionEvent } from './session-events.ts'
+import { readConversationMessage } from './session-events.ts'
 import type { MemorySourceMessage } from './types.ts'
 
 /** One high-confidence sensitive-value category found before sharing. */
@@ -68,11 +67,7 @@ export function collectConversationShare(
   const entries: ShareEntry[] = []
   for (const seq of session.surface.nodes) {
     if (requested !== undefined && !requested.has(seq)) continue
-    const event = readSessionEvent(session, seq)
-    if (event === undefined || !isSurfaceEvent(event)) {
-      throw new Error(`memory-spaces: surface node ${seq} does not resolve to a surface event`)
-    }
-    const entry = shareEntry(event, options.includeToolResults)
+    const entry = shareEntry(session, seq, options.includeToolResults)
     if (entry !== undefined) entries.push(entry)
   }
   if (entries.length === 0) {
@@ -102,37 +97,15 @@ export function scanSensitiveContent(text: string): SensitiveFinding[] {
   return findings
 }
 
-function shareEntry(event: SurfaceEvent, includeToolResults: boolean): ShareEntry | undefined {
-  const message = deriveEventMessage(event)
-  if (message === null) return
-  if (message.source.kind === 'plugin' && event.surfaceOp === 'append') return
-  if (message.source.kind === 'tool' && !includeToolResults) return
-  const content = renderShareBlocks(message.content, includeToolResults).trim()
-  if (content.length === 0) return
-  const role = event.surfaceOp !== 'append'
-    ? '此前会话摘要'
-    : message.source.kind === 'user'
-      ? '用户'
-      : message.source.kind === 'model'
-        ? '助手'
-        : message.source.kind === 'tool'
-          ? '工具结果'
-          : '上下文'
-  const sourceRole: MemorySourceMessage['role'] = event.surfaceOp !== 'append'
-    ? 'summary'
-    : message.source.kind === 'user'
-      ? 'user'
-      : message.source.kind === 'model'
-        ? 'assistant'
-        : message.source.kind === 'tool'
-          ? 'tool'
-          : 'context'
-  return {
-    seq: event.seq,
-    text: `[${role} · 事件 ${event.seq}]\n${content}`,
-    role: sourceRole,
-    excerpt: content,
-  }
+function shareEntry(session: Session, seq: SessionSeq, includeToolResults: boolean): ShareEntry | undefined {
+  const entry = readConversationMessage(session, seq)
+  if (entry === undefined || (entry.role === 'tool' && !includeToolResults)) return
+  const { message, role } = entry
+  const text = renderShareBlocks(message.content, includeToolResults).trim()
+  if (text.length === 0) return
+  const label = { user: '用户', assistant: '助手', tool: '工具结果', summary: '此前会话摘要' }
+  const excerpt = message.role === 'tool' && message.isError === true ? `[工具结果 · 错误]\n${text}` : text
+  return { seq, text: `[${label[role]} · 事件 ${seq}]\n${excerpt}`, role, excerpt }
 }
 
 function renderShareBlocks(blocks: readonly ContentBlock[], includeToolResults: boolean): string {
@@ -149,12 +122,6 @@ function renderShareBlocks(blocks: readonly ContentBlock[], includeToolResults: 
         break
       case 'tool-call':
         if (includeToolResults) rendered.push(`[工具调用 ${block.name}] ${block.arguments}`)
-        break
-      case 'tool-result':
-        if (includeToolResults) {
-          const content = renderShareBlocks(block.content, true).trim()
-          rendered.push(`[工具结果${block.isError === true ? ' · 错误' : ''}]${content.length === 0 ? '' : `\n${content}`}`)
-        }
         break
       default:
         break

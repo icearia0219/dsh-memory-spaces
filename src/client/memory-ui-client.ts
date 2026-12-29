@@ -2,7 +2,7 @@
 
 import type { ClientRemote, SessionId } from '@deepseek-ai/dsh-api-remotes/client'
 import { MEMORY_UI_RESULT_PREFIX, type MemoryUiResult } from '../ui-protocol.ts'
-import { executeCommandCompat } from './execute-command.ts'
+import { executeCommand } from './execute-command.ts'
 
 /** Execute one private governance operation and decode its structured value. */
 export async function executeMemoryUi<T>(
@@ -11,7 +11,7 @@ export async function executeMemoryUi<T>(
   operation: string,
   payload: object,
 ): Promise<T> {
-  const result = await executeCommandCompat(
+  const result = await executeCommand(
     remote,
     sessionId,
     `/memory-space-ui ${operation} ${encodePayload(payload)}`,

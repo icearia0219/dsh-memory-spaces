@@ -45,7 +45,7 @@ test('recall is tag-safe, provenance-bearing, and bounded as a complete prompt',
 test('query extraction ignores plugin context and respects UTF-8 code points', () => {
   const messages = [
     {
-      source: { kind: 'plugin', plugin: 'other' },
+      source: { kind: 'other' },
       content: [{ type: 'text', text: 'ignore this' }],
     },
     {

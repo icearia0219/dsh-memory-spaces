@@ -16,7 +16,7 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest, macos-latest]
-        node: [22.19.0, 24.x]
+        node: [24.22.3, 26.x]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -29,18 +29,18 @@ jobs:
       - run: pnpm lint
       - run: pnpm typecheck
       - run: pnpm test
-      - if: matrix.os == 'ubuntu-latest' && matrix.node == '22.19.0'
+      - if: matrix.os == 'ubuntu-latest' && matrix.node == '24.22.3'
         run: pnpm test:migration
-      - if: matrix.os == 'ubuntu-latest' && matrix.node == '22.19.0'
+      - if: matrix.os == 'ubuntu-latest' && matrix.node == '24.22.3'
         run: pnpm test:security
-      - if: matrix.os == 'ubuntu-latest' && matrix.node == '22.19.0'
+      - if: matrix.os == 'ubuntu-latest' && matrix.node == '24.22.3'
         run: pnpm test:coverage
-      - if: matrix.os == 'ubuntu-latest' && matrix.node == '22.19.0'
+      - if: matrix.os == 'ubuntu-latest' && matrix.node == '24.22.3'
         run: pnpm benchmark -- --memories=1000 --spaces=10 --relations=1000 --samples=30
       - run: pnpm package:check
-      - if: matrix.os == 'ubuntu-latest' && matrix.node == '22.19.0'
+      - if: matrix.os == 'ubuntu-latest' && matrix.node == '24.22.3'
         run: mkdir -p package-artifacts && pnpm pack --pack-destination package-artifacts
-      - if: matrix.os == 'ubuntu-latest' && matrix.node == '22.19.0'
+      - if: matrix.os == 'ubuntu-latest' && matrix.node == '24.22.3'
         uses: actions/upload-artifact@v7
         with:
           name: dsh-memory-spaces-tarball
@@ -53,9 +53,13 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        dsh: [0.1.5-rc.3, 0.1.7-rc.2]
+        dsh: [0.4.0-rc.1]
     env:
       DSH_TELEMETRY_DISABLED: '1'
+      # A fresh profile needs a configured provider to open a conversation.
+      # The browser flow uses local commands only. Never contact a live model.
+      DEEPSEEK_BASE_URL: 'http://127.0.0.1:1/anthropic'
+      DEEPSEEK_API_KEY: 'dsh-memory-spaces-local-test-only'
     steps:
       - name: Configure temporary DSH home
         run: echo "DSH_HOME=$RUNNER_TEMP/dsh-memory-home" >> "$GITHUB_ENV"
@@ -68,7 +72,7 @@ jobs:
           version: 11.22.0
       - uses: actions/setup-node@v7
         with:
-          node-version: 22.19.0
+          node-version: 24.22.3
           cache: pnpm
           cache-dependency-path: plugin/pnpm-lock.yaml
       - name: Install and pack plugin

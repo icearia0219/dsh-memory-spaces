@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { Buffer } from 'node:buffer'
 import test from 'node:test'
 import { createAssistantMessage, createUserMessage } from '@deepseek-ai/dsh-llm'
+import { deriveEventMessage } from '@deepseek-ai/dsh-session'
 import { apply, decodeMemoryShareResult, decodeMemoryUiResult } from '../lib/index.js'
 
 function harness(overrides = {}, summaryTexts = ['## Goals and context\n- Test summary']) {
@@ -71,6 +72,9 @@ function agent(id) {
     session: {
       id,
       events,
+      eventAt: seq => events[seq],
+      snapshotEvents: () => events.slice(),
+      deriveEventMessage,
       surface: {
         get nodes() {
           return events.filter(event => event.surfaceOp !== undefined).map(event => event.seq)
@@ -210,18 +214,14 @@ test('human commands establish sharing and pre-step injects durable untrusted co
   })
   const decision = await subject.preStep(
     { agent: target, signal: new AbortController().signal },
-    async () => ({ kind: 'enter', messages: [direct] }),
+    async () => ({ kind: 'enter', messages: [direct], startsRequestSeries: true }),
   )
   assert.equal(decision.kind, 'enter')
+  assert.equal(decision.startsRequestSeries, true)
   assert.equal(decision.messages.length, 2)
   assert.deepEqual(decision.messages[0].source, {
-    kind: 'plugin',
-    plugin: 'memory-spaces',
+    kind: 'memory-spaces',
     form: 'recall',
-    sections: [{
-      name: 'shared-memory-spaces',
-      text: decision.messages[0].content[0].text,
-    }],
   })
   assert.match(decision.messages[0].content[0].text, /"source"/u)
   assert.equal(decision.messages[1], direct)
@@ -525,7 +525,7 @@ test('pre-step leaves rejected, aborted, synthetic-only, and unmatched requests 
   ), aborted)
 
   const synthetic = createUserMessage({
-    source: { kind: 'plugin', plugin: 'test' },
+    source: { kind: 'test' },
     content: [{ type: 'text', text: 'Synthetic query must be ignored.' }],
   })
   const syntheticDecision = { kind: 'enter', messages: [synthetic] }
@@ -552,8 +552,7 @@ test('history import is opt-in, excludes recalled plugin context, and replaces i
 
   appendUser(source, 0, '搜索 Cordis 记录并告诉我数量。')
   appendUser(source, 1, 'SHOULD NOT BE REIMPORTED', {
-    kind: 'plugin',
-    plugin: 'memory-spaces',
+    kind: 'memory-spaces',
     form: 'recall',
   })
   appendAssistant(source, 2, '找到 1 条记录，主题为 Cordis inject。')

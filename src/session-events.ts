@@ -1,24 +1,34 @@
-/** Session event reads across the legacy array and current accessor APIs. */
+/** Read committed Session projections and command events. */
 
-import type { Session, SessionEvent } from '@deepseek-ai/dsh-session'
+import type { Message } from '@deepseek-ai/dsh-llm'
+import { isSurfaceEvent, type Session, type SessionEvent, type SessionSeq } from '@deepseek-ai/dsh-session'
 
 interface CompatibleSessionEvents {
   readonly events?: readonly SessionEvent[]
-  eventAt?: (seq: number) => SessionEvent | undefined
   snapshotEvents?: () => readonly SessionEvent[]
 }
 
 /**
- * Read one durable event without exposing a mutable Session log.
- * @param session - DSH Session from a supported release.
- * @param seq - exact event sequence number.
- * @returns the durable event, or `undefined` when absent.
+ * Read the projected message, excluding system prompts, developer updates and
+ * synthetic inputs from any producer. A landed compaction summary is eligible
+ * only when it actually replaces earlier messages.
  */
-export function readSessionEvent(session: Session, seq: number): SessionEvent | undefined {
-  const compatible = session as unknown as CompatibleSessionEvents
-  return typeof compatible.eventAt === 'function'
-    ? compatible.eventAt(seq)
-    : compatible.events?.[seq]
+export function readConversationMessage(session: Session, seq: SessionSeq): {
+  role: 'user' | 'assistant' | 'tool' | 'summary'
+  message: Message
+} | undefined {
+  const event = session.eventAt(seq)
+  if (event === undefined || !isSurfaceEvent(event)) {
+    throw new Error(`memory-spaces: surface node ${seq} does not resolve to a surface event`)
+  }
+  const message = session.deriveEventMessage(event)
+  if (message === null) return
+  if (message.role === 'assistant' || message.role === 'tool') return { role: message.role, message }
+  if (message.role !== 'user') return
+  // Producer kinds are open to extension by optional DSH packages.
+  const producer: string = message.source.kind
+  if (producer === 'user') return { role: 'user', message }
+  if (producer === 'compact-checkpoint' && event.surfaceOp !== 'append') return { role: 'summary', message }
 }
 
 /**

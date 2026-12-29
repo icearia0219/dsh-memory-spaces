@@ -1,17 +1,26 @@
-name: Installation feedback / 安装反馈
-description: Report a successful or failed dsh-memory-spaces installation and cross-Session workflow. / 反馈安装与跨会话流程结果。
-title: "[Installation feedback]: "
+name: Detailed installation or workflow report / 安装与使用详细反馈
+description: Share steps to reproduce a problem or document a working setup. / 提供问题复现步骤或成功配置。
+title: "[Installation feedback] "
 labels:
   - compatibility
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for testing dsh-memory-spaces. Successful reports are as useful as failures.
-        感谢测试 dsh-memory-spaces。成功与失败的报告同样有价值。
+        Just sharing a result? Use [quick feedback / 快速反馈](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=quick-feedback.yml) to pick one option.
+        只想反馈结果？点上面的快速反馈链接，选择一项即可。
 
-        Remove API keys, tokens, private conversation content, and filesystem usernames from logs before submitting.
-        提交前请从日志中删除 API Key、token、私人会话内容和文件系统用户名。
+        This issue is public. Omit credentials, tokens, snapshot URLs, private messages, usernames, local paths, databases and full configuration dumps.
+        这条 Issue 会公开显示。请勿贴出密钥、令牌、快照链接、私人对话、用户名、本地路径、数据库或完整配置。
+        [Report vulnerabilities privately / 请私下报告安全漏洞](https://github.com/icearia0219/dsh-memory-spaces/security/policy)
+
+  - type: textarea
+    id: result
+    attributes:
+      label: What happened? / 遇到了什么情况？
+      description: Share the step, expected result and actual result using test data. All fields below are optional. / 请用测试数据说明操作步骤、预期和实际结果。下方各项均可不填。
+    validations:
+      required: true
 
   - type: input
     id: operating-system
@@ -19,8 +28,6 @@ body:
       label: Operating system / 操作系统
       description: Include the version and architecture, for example Windows 11 24H2 x64 or macOS 15 arm64. / 请包含版本和架构。
       placeholder: Windows 11 24H2 x64
-    validations:
-      required: true
 
   - type: input
     id: node-version
@@ -28,8 +35,6 @@ body:
       label: Node.js version / Node 版本
       description: Paste the output of `node --version`. / 请粘贴 `node --version` 的输出。
       placeholder: v24.22.3
-    validations:
-      required: true
 
   - type: input
     id: dsh-version
@@ -37,8 +42,6 @@ body:
       label: DSH version / DSH 版本
       description: Enter the exact DeepSeek Harness package or CLI version. / 请填写准确的 DeepSeek Harness 包或 CLI 版本。
       placeholder: 0.4.0-rc.1
-    validations:
-      required: true
 
   - type: input
     id: plugin-version
@@ -46,17 +49,13 @@ body:
       label: Plugin version / 插件版本
       description: Enter the installed dsh-memory-spaces version or Git commit. / 请填写已安装的插件版本或 Git 提交。
       placeholder: 0.2.0
-    validations:
-      required: true
 
   - type: input
     id: installation-method
     attributes:
       label: Installation method / 安装方式
-      description: Paste the install command or describe the exact source. / 请粘贴安装命令或说明准确来源。
+      description: Give the package source or a sanitized command. / 请说明安装来源或填写脱敏后的命令。
       placeholder: dsh plugin --profile web add dsh-memory-spaces@0.2.0
-    validations:
-      required: true
 
   - type: dropdown
     id: ui-visible
@@ -66,8 +65,6 @@ body:
         - Yes / 是
         - No / 否
         - Not tested / 未测试
-    validations:
-      required: true
 
   - type: dropdown
     id: space-created
@@ -77,25 +74,20 @@ body:
         - Yes / 是
         - No / 否
         - Not tested / 未测试
-    validations:
-      required: true
 
   - type: dropdown
     id: cross-session-injection
     attributes:
       label: Cross-Session injection / 是否成功跨会话注入
+      description: Choose “Not tested” if you only checked the preview. / 若只看了发送前预览，请选“未测试”。
       options:
         - Yes / 是
         - No / 否
         - Not tested / 未测试
-    validations:
-      required: true
 
   - type: textarea
     id: error-logs
     attributes:
       label: Error logs / 错误日志
-      description: Paste sanitized logs, or enter `None / 无` when no error occurred. / 请粘贴脱敏日志；没有错误时填写 `None / 无`。
+      description: Include only the relevant redacted lines. / 如有需要，只贴与问题相关且已脱敏的几行。
       render: shell
-    validations:
-      required: true

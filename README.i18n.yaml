@@ -2,5 +2,5 @@
 # side as of the last confirmed-consistent state. Both languages carry equal authority;
 # after editing either side, bring the other along and re-record with:
 #   pnpm run verify-translation-pairing --write dsh-memory-spaces/README.md
-README.md: 0ec4be3da021255f6a1a728b8119a27dcf65f3d5
-README.zh.md: 5a61aba9fa984f2e70087818b89bf0b56f80d3e3
+README.md: 893884a81e8887af2f918d2a10544191e4117370
+README.zh.md: d61d9cfde26d1c8e2035f74881417302bd9d05b4

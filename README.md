@@ -6,7 +6,29 @@ English | [中文](README.zh.md)
 
 **Private by default. Shared by explicit membership.**
 
-`dsh-memory-spaces` is an independent community plugin that gives selected DeepSeek Harness Sessions durable, inspectable memory without turning every conversation into one global pool. You decide which Sessions contribute, which Sessions can use the result, and which memories reach the model on each turn.
+`dsh-memory-spaces` is an independent community plugin for DeepSeek Harness. Save a decision in one Session, choose which other Sessions can use it, and review matching memories before you send a message.
+
+## Quick start
+
+Check `dsh --version` and `node --version`. For DSH `0.4.0-rc.1` with Node.js `^24.22.3 || >=26.13.1`, stop DSH Web and run the following in a terminal. [Back up first if upgrading](#compatibility-upgrades-and-removal).
+
+```sh
+dsh plugin --profile web add dsh-memory-spaces@0.2.0
+dsh web
+```
+
+On DSH `0.1.5-rc.3` or `0.1.7-rc.2`, keep plugin `0.1.1`. Other versions are unverified. If the package is missing, check `pnpm config get registry` for a [mirror that may be behind](docs/DSH_COMPATIBILITY.md#when-a-package-version-cannot-be-found). If the button is missing, [check the Web Profile](docs/TROUBLESHOOTING.md).
+
+### Try one memory in two Sessions
+
+Use two non-empty test Sessions, A and B, in the same Web Profile. The plugin buttons use Chinese labels.
+
+1. In A’s header, open **记忆空间** (Memory spaces). Enter `Demo` under **新建空间** and click **创建** (Create).
+2. Click **连接其他会话…** (Connect other Sessions), check B, select **使用空间记忆** (Use space memories) and keep **自动使用** (Automatic). Review the privacy notice, check the acknowledgment, then click **连接 1 个会话** and **完成** (Done).
+3. In A’s chat, send `/memory remember Demo fact Orion launch color is teal.` and wait for `Saved shared memory.`
+4. In B, type `Orion` **without sending**. Click **查看并调整** (Review and adjust) in the preview. Look for `Orion launch color is teal.` under `Demo`. Uncheck it to exclude it from this draft.
+
+[Share your result](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=quick-feedback.yml) with one selection, even if installation failed. [Report a problem in detail](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=installation-feedback.yml) if you need help. Issues are public. Leave out credentials, snapshot links and private conversations.
 
 ## Why memory spaces?
 
@@ -39,21 +61,6 @@ History import is an explicit human command, and its generated summary remains v
 
 ![Session transcript after an explicit history-summary import](assets/history-import-command.png)
 
-## Quick start
-
-For stock DSH `0.4.0-rc.1`, use Node.js `^24.22.3 || >=26.13.1` and plugin `0.2.0`. Check the npm version before installing into a Web Profile.
-
-```powershell
-npm view dsh-memory-spaces@0.2.0 version
-dsh plugin --profile web add dsh-memory-spaces@0.2.0
-dsh --profile web --dump-config
-dsh web
-```
-
-Open a Session, select **Memory spaces**, create a space, explicitly save selected messages, and connect another local Session as a consumer. Before sending a matching prompt, inspect or suppress the candidate memories in the composer.
-
-On DSH `0.1.5-rc.3` or `0.1.7-rc.2`, keep `dsh-memory-spaces@0.1.1`. Other DSH versions are unverified. See [DSH compatibility](docs/DSH_COMPATIBILITY.md) and [upgrade instructions](#compatibility-upgrades-and-removal) before changing a Profile.
-
 ## Safety at a glance
 
 - Relationship changes and destructive governance operations are not exposed as model tools; durable commands must originate from the current direct human event.
@@ -66,15 +73,9 @@ Read [Security and privacy](#security-and-privacy), the [threat model](docs/THRE
 
 ## Early Adopters Wanted
 
-Please share installation and workflow reports for version 0.2.0. We are particularly interested in these environments and workflows.
+[Quick feedback](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=quick-feedback.yml) asks only how far you got. Seeing a memory in the preview confirms retrieval. It does not show whether a model received it.
 
-- Windows, macOS, and Linux;
-- fresh Web Profiles and upgrades with an existing local database,
-- Chinese and English Sessions;
-- spaces containing large numbers of memories; and
-- multiple DSH Profiles on one machine.
-
-Please use the [installation feedback form](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=installation-feedback.yml) even when the result is successful. It records the environment, install path, UI result, space creation, cross-Session injection, and sanitized logs so compatibility claims can be based on reproducible reports.
+For a [detailed report](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=installation-feedback.yml), tell us what you tried and what happened. Versions, installation method and redacted error lines are optional. Reports from Windows, macOS and Linux are welcome, especially upgrades, Chinese or English Sessions, large spaces and multiple Profiles. [Report vulnerabilities privately](SECURITY.md).
 
 ## Behavior
 
@@ -107,15 +108,15 @@ The owner can add or remove multiple sources and consumers independently. A cons
 
 ## Try governed sharing
 
-1. Open Session A and select **Memory spaces** in the Session header.
-2. Create `Sellora`. Session A owns the space and uses it automatically. You can also hover over two existing Session rows in the sidebar, select their checkboxes and choose **Create memory space**. The first selected Session owns the space.
-3. In the manager, select **Select conversation history…**, choose loaded user or model messages, and save a `constraint` such as “UI changes must not alter business APIs, routes, permissions, or data structures.” Review the sensitive-content warning first.
-4. Make Session B use the memory: open `Sellora`, select **Connect other Sessions…**, find B across the listed Workspaces, choose **Use space memories**, and select automatic, confirmation, or paused mode.
-5. Make Session B contribute instead: use the same dialog and choose **Memory source**. Optionally summarize and import its existing history. Without that checkbox, neither existing history nor future conversation is copied.
-6. In Session B, type a related question. Inspect the injection preview before sending. Automatic memories can be disabled; confirmation candidates must be selected.
-7. In Session A, open `Sellora`. The **Sources**, **Consumers**, and **Memories** tabs separately show provenance activity, answer-time use, and version records. Batch removal never deletes the original DSH Sessions.
+1. In Session A’s header, select **记忆空间** (Memory spaces).
+2. Create `Sellora`. Session A owns the space and uses it automatically. You can also hover over two existing Session rows in the sidebar, select their checkboxes and choose **新建记忆空间** (Create memory space). The first selected Session owns the space.
+3. In the manager, select **选择历史对话…** (Select conversation history), choose loaded user or model messages, and save a **约束** (constraint) such as “UI changes must not alter business APIs, routes, permissions, or data structures.” Review the sensitive-content warning first.
+4. To let B use the memory, open `Sellora`, select **连接其他会话…** (Connect other Sessions), find B across the listed Workspaces, choose **使用空间记忆** (Use space memories) and select automatic, confirmation or paused mode.
+5. To let B contribute, use the same dialog and choose **作为记忆来源** (Memory source). Optionally summarize and import its existing history. Without that checkbox, neither existing history nor future conversation is copied.
+6. In B, type a related question. Inspect the preview before sending. You can disable automatic memories and select confirmation candidates.
+7. In A, open `Sellora`. The **记忆来源** (Sources), **使用会话** (Consumers) and **空间记忆** (Memories) tabs separately show provenance activity, answer-time use and version records. Batch removal never deletes the original DSH Sessions.
 
-Read-only conversation sharing remains separate: open **Select conversation history…**, select messages, choose **Read-only conversation link**, and copy the generated URL. The URL displays text snapshots only and cannot connect another Session to `Sellora`.
+To share a read-only snapshot, open **选择历史对话…** (Select conversation history), select messages, choose **只读会话链接** (Read-only conversation link) and copy the generated URL. The URL displays text snapshots only and cannot connect another Session to `Sellora`.
 
 ## Lifecycle and removal
 

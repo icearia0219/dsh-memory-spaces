@@ -1,0 +1,28 @@
+name: Quick feedback / 快速反馈
+description: Pick one result from your first try. No logs needed. / 只选一项试用结果，无需日志。
+title: "Memory spaces trial / 记忆空间试用反馈"
+labels:
+  - compatibility
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue will be public. Choose the last step you tried and submit. Keep private data out of the title.
+        这条 Issue 将公开显示。选择最后试到的一步即可提交，请勿在标题中填写隐私信息。
+
+        [Detailed report / 详细反馈](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=installation-feedback.yml) · [Report a vulnerability privately / 私下报告漏洞](https://github.com/icearia0219/dsh-memory-spaces/security/policy)
+
+  - type: dropdown
+    id: trial-result
+    attributes:
+      label: How far did you get? / 你试到了哪一步？
+      options:
+        - Installation failed / 没装上
+        - Installed, UI not checked yet / 已安装，还没看界面
+        - Memory spaces button missing / 找不到「记忆空间」按钮
+        - Memory spaces opened / 打开了「记忆空间」
+        - Stuck creating, connecting or saving / 卡在创建空间、连接会话或保存记忆
+        - No matching memory in B’s preview / 会话 B 的预览里没看到这条记忆
+        - Saw A’s memory in B’s preview / 在会话 B 的预览里看到了 A 的记忆
+    validations:
+      required: true

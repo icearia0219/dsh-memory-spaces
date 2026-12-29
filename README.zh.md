@@ -6,7 +6,31 @@
 
 **会话默认私有，只有用户明确连接后才共享记忆。**
 
-`dsh-memory-spaces` 是一个独立的社区 DeepSeek Harness 插件，让选定会话拥有持久、可检查的记忆，而不是把所有对话合并到一个全局记忆池。用户决定哪些会话可以贡献、哪些会话可以使用，以及每轮回答有哪些记忆进入模型上下文。
+`dsh-memory-spaces` 是独立社区开发的 DeepSeek Harness 插件。你可以在一个会话里保存项目决策，指定哪些会话能使用它，并在发送消息前检查匹配到的记忆。
+
+<a id="quick-start"></a>
+
+## 快速开始
+
+先用 `dsh --version` 和 `node --version` 检查版本。如果使用 DSH `0.4.0-rc.1` 和 Node.js `^24.22.3 || >=26.13.1`，请停止 DSH Web，再在终端运行以下命令。已有安装请[先备份再升级](#compatibility-upgrades-and-removal)。
+
+```sh
+dsh plugin --profile web add dsh-memory-spaces@0.2.0
+dsh web
+```
+
+DSH `0.1.5-rc.3` 或 `0.1.7-rc.2` 请继续使用插件 `0.1.1`。其他版本尚未验证。找不到安装包时，用 `pnpm config get registry` 检查[镜像源是否同步](docs/DSH_COMPATIBILITY.md#when-a-package-version-cannot-be-found)。看不到按钮时请[检查 Web Profile](docs/TROUBLESHOOTING.md)。
+
+### 用两个会话试一条记忆
+
+在同一个 Web Profile 里，选两个已有消息的测试会话，分别记作 A 和 B。插件按钮使用中文。
+
+1. 在 A 的标题栏打开 **记忆空间**，在 **新建空间** 下输入 `Demo`，点击 **创建**。
+2. 点击 **连接其他会话…**，勾选 B，选择 **使用空间记忆**，保留 **自动使用**。阅读隐私提示并勾选确认，点击 **连接 1 个会话**，再点 **完成**。
+3. 在 A 的对话框发送 `/memory remember Demo fact Orion launch color is teal.`，等到出现 `Saved shared memory.`。
+4. 在 B 输入 `Orion`，**先别发送**。点击预览里的 **查看并调整**，看看 `Demo` 下是否出现 `Orion launch color is teal.`。取消勾选即可让本轮草稿不使用这条记忆。
+
+[快速反馈](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=quick-feedback.yml)只需选一个结果，没装上也欢迎反馈。需要协助时可以[详细报告问题](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=installation-feedback.yml)。Issue 会公开显示，请勿提交密钥、快照链接或私人对话。
 
 ## 为什么需要记忆空间？
 
@@ -39,23 +63,6 @@
 
 ![明确导入历史摘要后的会话记录](assets/history-import-command.png)
 
-<a id="quick-start"></a>
-
-## 快速开始
-
-在官方 DSH `0.4.0-rc.1` 上，请使用 Node.js `^24.22.3 || >=26.13.1` 和插件 `0.2.0`。安装到 Web Profile 前先确认 npm 版本。
-
-```powershell
-npm view dsh-memory-spaces@0.2.0 version
-dsh plugin --profile web add dsh-memory-spaces@0.2.0
-dsh --profile web --dump-config
-dsh web
-```
-
-打开一个会话，选择 **记忆空间**，创建空间，明确保存所选消息，再把另一个本地会话连接为使用者。发送匹配提示词前，在输入框中检查或关闭候选记忆。
-
-如果仍在使用 DSH `0.1.5-rc.3` 或 `0.1.7-rc.2`，请继续使用 `dsh-memory-spaces@0.1.1`。其他宿主版本尚未验证。更改现有 Profile 前请阅读 [DSH 兼容性](docs/DSH_COMPATIBILITY.md)和[升级说明](#compatibility-upgrades-and-removal)。
-
 ## 安全性概览
 
 - 关系变更和破坏性治理操作不会作为模型工具暴露；持久命令必须来自当前的人类直接事件。
@@ -68,15 +75,9 @@ dsh web
 
 ## 招募早期测试者（Early Adopters Wanted）
 
-欢迎分享 0.2.0 的安装和使用反馈，尤其是以下场景。
+[快速反馈](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=quick-feedback.yml)只问你试到了哪一步。预览里能看到记忆，说明已检索到这条内容，无法据此判断模型是否收到了它。
 
-- Windows、macOS 和 Linux；
-- 全新 Web Profile 和带有现存本地数据库的升级安装；
-- 中文会话和英文会话；
-- 包含大量记忆的空间；
-- 同一台机器上的多个 DSH Profile。
-
-无论成功与否，都欢迎填写[安装反馈表](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=installation-feedback.yml)。表单会记录环境、安装方式、UI 显示、空间创建、跨会话注入和已脱敏日志，让兼容性声明建立在可复现的反馈上。
+填写[详细反馈](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=installation-feedback.yml)时，请说明操作步骤和结果。版本、安装方式和已脱敏的错误信息均可选填。欢迎 Windows、macOS 和 Linux 上的体验，尤其是升级安装、中英文会话、大量记忆和多 Profile 的使用情况。[安全漏洞请私下报告](SECURITY.md)。
 
 ## 运行行为
 
@@ -111,11 +112,11 @@ Host 插件依赖 `ctx.agents`、`ctx.commands` 和 `ctx.llm`。它打开带版�
 
 1. 打开会话 A，并在会话标题栏选择 **记忆空间**。
 2. 创建 `Sellora`。会话 A 成为所有者，并默认使用该空间。也可以将鼠标移到侧边栏中已有的会话行上，勾选至少两个会话后选择 **新建记忆空间**。第一个勾选的会话成为所有者。
-3. 在管理器中选择 **选择历史对话…**，勾选已加载的用户或模型消息，再保存一条 `constraint`，例如“所有 UI 改造不得修改业务 API、路由、权限或数据结构”。先检查敏感内容提示。
-4. 让会话 B 使用该记忆：打开 `Sellora`，选择 **连接其他会话…**，在跨工作区列表中找到 B，再选择 **使用空间记忆** 和自动、发送前确认或暂停方式。
-5. 让会话 B 贡献内容：在同一窗口中选择 **作为记忆来源**。可选择总结并导入它的现有历史。不勾选时，既有历史和后续对话都不会被复制。
-6. 在会话 B 中输入相关问题。发送前检查注入预览；自动记忆可以关闭，确认候选项必须主动勾选。
-7. 在会话 A 中打开 `Sellora`。**来源**、**使用者** 和 **记忆** 三个页签会分别显示来源活动、回答时使用和版本记录。批量移除不会删除原始 DSH 会话。
+3. 在管理器中点击 **选择历史对话…**，勾选已加载的用户或模型消息，检查敏感内容提示后保存一条 **约束**（`constraint`），例如“所有 UI 改造不得修改业务 API、路由、权限或数据结构”。
+4. 要让会话 B 使用这条记忆，打开 `Sellora`，点击 **连接其他会话…**，在跨工作区列表中找到 B，再选择 **使用空间记忆** 和自动、发送前确认或暂停方式。
+5. 要让会话 B 贡献内容，在同一窗口中选择 **作为记忆来源**。可选择总结并导入它的现有历史。不勾选时，既有历史和后续对话都不会被复制。
+6. 在 B 中输入相关问题。发送前检查预览，可以取消自动匹配的记忆，也可以勾选需要确认的候选项。
+7. 在 A 中打开 `Sellora`。**记忆来源**、**使用会话** 和 **空间记忆** 三个页签会分别显示来源活动、回答时使用和版本记录。批量移除不会删除原始 DSH 会话。
 
 只读会话分享仍是独立操作：打开 **选择历史对话…**，勾选消息、选择 **只读会话链接**，再复制生成的 URL。该 URL 只显示文本快照，不能把另一个会话连接到 `Sellora`。
 

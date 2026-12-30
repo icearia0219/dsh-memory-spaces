@@ -79,6 +79,12 @@ try {
     }
     await page.locator('[data-memory-preview-count="0"]').waitFor({ state: 'visible', timeout: 30_000 })
 
+    // A passive recheck must respect the user's exclusions in this exact draft.
+    await preview.locator('[data-memory-preview-refresh]').click()
+    await preview.locator('[data-memory-preview-refresh]:enabled').waitFor()
+    assert.equal(await preview.getAttribute('data-memory-preview-count'), '0')
+    assert.equal(await preview.locator('[data-memory-preview-stale]').count(), 0)
+
     const sidebarSelectors = page.locator('[data-memory-session-select]')
     const sidebarSelectorCount = await sidebarSelectors.count()
     assert.ok(!requireSidebarFlow || sidebarSelectorCount >= 2, 'sidebar did not expose at least two Session selectors')

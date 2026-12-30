@@ -1,6 +1,6 @@
 /** Human-governed memory sources, consuming Sessions, provenance, previews, and read-only snapshots. */
 
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import type { ClientRemote, SessionId } from '@deepseek-ai/dsh-api-remotes/client'
 import type { PropsRuntime, InjectFace } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { projectSelectableMessages } from './snapshot-selection.ts'
@@ -97,46 +97,161 @@ export function MemoryShareHeaderButton({
   </>
 }
 
-/** Exact shared-memory set staged for the next submitted draft. */
-export function MemoryInjectionPreview({ remote, sessionId, input }: PreviewProps) {
-  const query = input.draft.trim()
-  const [preview, setPreview] = useState<MemoryInjectionPreview | null>(null)
-  const [disabledIds, setDisabledIds] = useState<readonly string[]>([])
-  const [includedIds, setIncludedIds] = useState<readonly string[]>([])
-  const [expanded, setExpanded] = useState(false)
-  const [error, setError] = useState('')
-  const request = useRef(0)
+/** Keep the result of a send separate from the next draft, and local to this Session. */
+export function MemoryInjectionPreview({ remote, sessionId, input, useSessions }: PreviewProps) {
+  const running = useSessions(state => state.byId[sessionId]?.running)
+  return <SessionPreview key={sessionId} remote={remote} sessionId={sessionId}
+    query={input.draft.trim()} running={!!running} />
+}
+
+type DraftProps = Pick<PreviewProps, 'remote' | 'sessionId'> & { query: string }
+
+function SessionPreview({ remote, sessionId, query, running }: DraftProps & { running: boolean }) {
+  const selected = useRef<string | null>(null)
+  const [skipped, setSkipped] = useState(0)
 
   useEffect(() => {
-    setDisabledIds([]); setIncludedIds([]); setExpanded(false); setError('')
-    if (query === '') { setPreview(null); return }
-    const ticket = ++request.current
+    const choiceId = selected.current
+    if (query || running || !choiceId) return
+    // The composer can clear before pre-step runs. Wait for the Session to settle,
+    // and only report a skip explicitly recorded by the host for this choice.
+    let cancelled = false
     const timer = window.setTimeout(() => {
-      void executeMemoryUi<MemoryInjectionPreview>(remote, sessionId, 'preview', { query, disabledIds: [], includedIds: [] }).then(value => { if (ticket === request.current) setPreview(value) }, caught => { if (ticket === request.current) setError(messageOf(caught)) })
+      void executeMemoryUi<{ skipped: number }>(remote, sessionId, 'preview-outcome', { choiceId })
+        .then(result => {
+          if (cancelled || selected.current !== choiceId) return
+          selected.current = null
+          if (result.skipped > 0) setSkipped(result.skipped)
+        }, () => { /* No evidence of a skip. Never infer delivery from an empty draft. */ })
     }, 300)
-    return () => { window.clearTimeout(timer) }
-  }, [query, remote, sessionId])
+    return () => { cancelled = true; window.clearTimeout(timer) }
+  }, [query, running, remote, sessionId])
 
-  const update = (nextDisabled: readonly string[], nextIncluded: readonly string[]): void => {
-    setDisabledIds(nextDisabled); setIncludedIds(nextIncluded)
-    const ticket = ++request.current
-    void executeMemoryUi<MemoryInjectionPreview>(remote, sessionId, 'preview', { query, disabledIds: nextDisabled, includedIds: nextIncluded }).then(value => { if (ticket === request.current) { setPreview(value); setError('') } }, caught => { if (ticket === request.current) setError(messageOf(caught)) })
+  return <>
+    {skipped > 0 && <div className={css.previewNotice} data-memory-preview-skipped role="status">
+      <span>上次发送时有 {skipped} 条已选记忆未加入该轮上下文。</span>
+      <button className={css.previewAction} type="button" onClick={() => { setSkipped(0) }}>知道了</button>
+    </div>}
+    {query && <DraftPreview key={query} remote={remote} sessionId={sessionId} query={query} selected={selected} />}
+  </>
+}
+
+type Selection = Pick<MemoryInjectionPreview, 'includedIds' | 'disabledIds'>
+
+function DraftPreview({ remote, sessionId, query, selected }: DraftProps & { selected: { current: string | null } }) {
+  const [preview, setPreview] = useState<MemoryInjectionPreview | null>(null)
+  const [expanded, setExpanded] = useState(false)
+  const [notice, setNotice] = useState('')
+  const [failed, setFailed] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const pending = useRef(false)
+  const previous = useRef<(Selection & { choiceId: string | null }) | null>(null)
+  const mounted = useRef(false)
+
+  const load = useCallback(async (edit?: Selection) => {
+    if (pending.current) return
+    pending.current = true
+    setBusy(true)
+    const last = previous.current
+    const expected = edit ?? last
+    try {
+      const value = edit || !last
+        ? await executeMemoryUi<MemoryInjectionPreview>(remote, sessionId, 'preview', { query, ...edit })
+        : await executeMemoryUi<MemoryInjectionPreview>(remote, sessionId, 'refresh-preview',
+          { query, choiceId: last.choiceId })
+      if (!mounted.current) return
+      const { includedIds, disabledIds, choiceId } = value
+      previous.current = { includedIds, disabledIds, choiceId }
+      selected.current = includedIds.length > 0 ? choiceId : null
+      const removed = expected?.includedIds.filter(id => !includedIds.includes(id)).length ?? 0
+      const exclusionsLost = expected?.disabledIds.some(id => !disabledIds.includes(id))
+      if (removed || exclusionsLost) {
+        setNotice((removed ? `${removed} 条已选记忆已失效，已取消勾选。请重新确认可用记忆。` : '') +
+          (exclusionsLost ? '上次排除已失效，请重新检查自动引用。' : ''))
+      } else if (edit) {
+        setNotice('')
+      }
+      setPreview(value)
+      setFailed(false)
+    } catch {
+      // Do not continue to display potentially revoked content after a failed recheck.
+      setPreview(null)
+      setFailed(true)
+    } finally {
+      pending.current = false
+      if (mounted.current) setBusy(false)
+    }
+  }, [query, remote, selected, sessionId])
+
+  useEffect(() => {
+    mounted.current = true
+    const timer = window.setTimeout(() => { void load() }, 300)
+    const refresh = () => {
+      if (previous.current && !document.hidden) void load()
+    }
+    window.addEventListener('focus', refresh)
+    document.addEventListener('visibilitychange', refresh)
+    return () => {
+      mounted.current = false
+      window.clearTimeout(timer)
+      window.removeEventListener('focus', refresh)
+      document.removeEventListener('visibilitychange', refresh)
+    }
+  }, [load])
+
+  useEffect(() => {
+    if (preview?.refreshAfterMs == null) return
+    const timer = window.setTimeout(() => { void load() }, preview.refreshAfterMs)
+    return () => { window.clearTimeout(timer) }
+  }, [load, preview])
+
+  if (preview === null && !failed) return null
+  const spaceNames = [...new Set(preview?.memories.map(memory => memory.spaceName))]
+  const { includedIds = [], disabledIds = [], confirmCandidates = [] } = preview ?? {}
+  const other = preview?.memories.filter(memory => !confirmCandidates.some(row => row.id === memory.id)) ?? []
+
+  const overBudget = !busy && includedIds.some(id => !preview?.memories.some(memory => memory.id === id))
+
+  const toggle = (id: string, confirm: boolean, checked: boolean) => {
+    const ids = confirm ? includedIds : disabledIds
+    const next = checked === confirm ? [...ids, id] : ids.filter(item => item !== id)
+    const edit = confirm ? { includedIds: next, disabledIds } : { includedIds, disabledIds: next }
+    // Reflect the click synchronously. Only the host updates the staged count and contents.
+    if (preview) setPreview({ ...preview, ...edit })
+    void load(edit)
   }
-  if (query === '' || (preview === null && error === '')) return null
-  const spaceNames = preview === null ? [] : [...new Set(preview.memories.map(memory => memory.spaceName))]
+  const row = (memory: SharedMemory, confirm: boolean) => {
+    const checked = confirm ? includedIds.includes(memory.id) : !disabledIds.includes(memory.id)
+    return <label className={css.previewItem} key={memory.id}>
+      <input type="checkbox" data-memory-preview-item={checked ? memory.id : undefined}
+        checked={checked} disabled={busy} onChange={event => { toggle(memory.id, confirm, event.currentTarget.checked) }} />
+      <span><strong>{memory.spaceName}</strong>{memory.content}</span>
+    </label>
+  }
+
   return (
-    <section className={css.preview} aria-label="共享记忆注入预览" data-memory-preview-count={preview?.memories.length} data-memory-preview-tokens={preview?.estimatedTokens}>
-      <button className={css.previewSummary} type="button" data-memory-preview-toggle onClick={() => { setExpanded(value => !value) }}>
-        <span className={css.previewIndicator} />
-        {preview === null ? '共享记忆预览暂不可用' : <>本轮从{spaceNames.length === 0 ? '共享空间' : `「${spaceNames.join('」「')}」`}检索到 <strong>{preview.memories.length}</strong> 条记忆 · 预计 <strong>{preview.estimatedTokens}</strong> tokens</>}
-        <span className={css.previewToggle}>{expanded ? '收起' : '查看并调整'}</span>
-      </button>
-      {expanded && preview !== null && <div className={css.previewBody}>
-        {preview.memories.length === 0 && <p className={css.empty}>没有自动注入的记忆。</p>}
-        {preview.memories.map(memory => <label className={css.previewItem} key={memory.id}><input type="checkbox" data-memory-preview-item={memory.id} checked={!disabledIds.includes(memory.id)} onChange={event => { const next = event.currentTarget.checked ? disabledIds.filter(id => id !== memory.id) : [...disabledIds, memory.id]; update(next, includedIds) }} /><span><strong>{memory.spaceName}</strong>{memory.content}</span></label>)}
-        {preview.confirmCandidates.length > 0 && <div className={css.manualCandidates}><h4>发送前确认</h4>{preview.confirmCandidates.map(memory => <label className={css.previewItem} key={memory.id}><input type="checkbox" checked={includedIds.includes(memory.id)} onChange={event => { const next = event.currentTarget.checked ? [...includedIds, memory.id] : includedIds.filter(id => id !== memory.id); update(disabledIds, next) }} /><span><strong>{memory.spaceName}</strong>{memory.content}</span></label>)}</div>}
+    <section className={css.preview} aria-label="共享记忆注入预览" aria-busy={busy}
+      data-memory-preview-count={preview?.memories.length} data-memory-preview-tokens={preview?.estimatedTokens}>
+      <div className={css.previewBar}>
+        {preview ? <button className={css.previewSummary} type="button" data-memory-preview-toggle
+          aria-expanded={expanded} onClick={() => { setExpanded(value => !value) }}>
+          <span className={css.previewIndicator} />
+          <span>本轮从{spaceNames.length === 0 ? '共享空间' : `「${spaceNames.join('」「')}」`}检索到 <strong>{preview.memories.length}</strong> 条记忆 · 预计 <strong>{preview.estimatedTokens}</strong> tokens</span>
+          <span className={css.previewToggle}>{expanded ? '收起' : '查看并调整'}</span>
+        </button> : <span className={css.previewError} role="alert">共享记忆预览暂不可用，请刷新后确认。</span>}
+        <button className={css.previewAction} type="button" data-memory-preview-refresh disabled={busy}
+          onClick={() => { void load() }}>{busy ? '更新中' : '刷新'}</button>
+      </div>
+      {notice && <div className={css.previewNotice} data-memory-preview-stale role="status">{notice}</div>}
+      {overBudget && <div className={css.previewNotice} role="status">部分已选记忆超出本轮长度限制，可减少勾选后再试。</div>}
+      {expanded && preview && <div className={css.previewBody}>
+        {preview.memories.length === 0 && <p className={css.empty}>本轮暂未选用记忆。</p>}
+        {other.map(memory => row(memory, includedIds.includes(memory.id)))}
+        {confirmCandidates.length > 0 && <div className={css.manualCandidates}>
+          <h4>发送前确认</h4>
+          {confirmCandidates.map(memory => row(memory, true))}
+        </div>}
       </div>}
-      {error !== '' && <p className={css.previewError} role="alert">{error}</p>}
     </section>
   )
 }

@@ -2,6 +2,20 @@
 
 All notable changes to this project are documented here. The format follows Keep a Changelog and the project uses Semantic Versioning.
 
+## [0.2.1] - 2026-12-30
+
+### Fixed
+
+- Recheck shared memories when you return to a draft or click **刷新**. When a selected version is replaced, expires or loses access, the preview clears the stale selection and keeps the others. In `confirm` mode a replacement needs a fresh check.
+- Keep the original ten-minute deadline on refresh. A delayed refresh cannot restore a consumed selection or overwrite another tab’s choices.
+- Report how many selected memories the host skipped at send time, including those outside the context budget. The notice contains no memory text. It does not confirm model delivery.
+
+Thanks to [@joinwell52-AI](https://github.com/deepseek-ai/deepseek-harness/discussions/4625#discussioncomment-20906343) for suggesting the interrupted Orion draft scenario. See [#1](https://github.com/icearia0219/dsh-memory-spaces/issues/1).
+
+### Upgrade notes
+
+For DSH `0.4.0-rc.1`, stop the host, back up your profile and database, install `dsh-memory-spaces@0.2.1` in the same profile, then restart and reload any open tabs. Review pending selections again. No database migration is required. The SQLite schema stays at version 4. For DSH `0.1.5-rc.3` or `0.1.7-rc.2`, keep plugin `0.1.1`.
+
 ## [0.2.0] - 2026-12-29
 
 ### Changed

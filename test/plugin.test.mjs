@@ -801,12 +801,153 @@ test('composer preview can suppress an automatic memory and deduplicates explici
   assert.deepEqual(records.map(record => record.memoryId), [id])
   subject.emitSessionEvent(owner.session, { type: 'turn/end', seq: 4, data: { turn: 1, reason: { kind: 'stop' } } })
 
-  await runUi(subject, owner, 5, 'preview', {
+  const exclusion = await runUi(subject, owner, 5, 'preview', {
     query: 'Can routes change?', disabledIds: [id], includedIds: [],
   })
+  const refreshed = await runUi(subject, owner, 6, 'refresh-preview', {
+    query: 'Can routes change?', choiceId: decodeMemoryUiResult(exclusion.text).value.choiceId,
+  })
+  const rechecked = decodeMemoryUiResult(refreshed.text).value
+  assert.deepEqual(rechecked.disabledIds, [id])
+  assert.deepEqual(rechecked.memories, [])
   const suppressed = await subject.preStep(
     { agent: owner, signal: new AbortController().signal },
     async () => ({ kind: 'enter', messages: [direct] }),
   )
   assert.equal(suppressed.messages.length, 1)
+})
+
+async function orionPreview(t, overrides = {}) {
+  const subject = harness(overrides)
+  t.after(() => subject.close())
+  const owner = agent('owner')
+  const reader = agent('reader')
+  let seq = 0
+  const ui = async (actor, operation, payload) => {
+    const result = decodeMemoryUiResult((await runUi(subject, actor, seq++, operation, payload)).text)
+    assert.equal(result.ok, true, JSON.stringify(result.error))
+    return result.value
+  }
+  const query = 'Orion'
+  await createSpace(subject, owner, seq++)
+  for (const text of ['Orion color is teal.', 'Orion ships in June.']) {
+    const saved = await runCommand(subject, owner, seq++, ' remember Sellora fact ' + text)
+    assert.equal(saved.kind, 'success')
+  }
+  await addConsumer(subject, owner, reader, seq++, 'confirm')
+  const candidates = (await ui(reader, 'preview', { query })).confirmCandidates
+  const color = candidates.find(row => row.content.includes('teal')).id
+  const date = candidates.find(row => row.content.includes('June')).id
+  const select = ids => ui(reader, 'preview', { query, includedIds: ids })
+  const refresh = (choiceId, extra = {}) => ui(reader, 'refresh-preview', { query, choiceId, ...extra })
+  const outcome = (choiceId, actor = reader) => ui(actor, 'preview-outcome', { choiceId })
+  const send = () => subject.preStep({ agent: reader, signal: new AbortController().signal }, async () => ({
+    kind: 'enter',
+    messages: [createUserMessage({ source: { kind: 'user' }, content: [{ type: 'text', text: query }] })],
+  }))
+  const mode = value => ui(owner, 'set-consumer-modes', {
+    spaceName: 'Sellora', targetSessionIds: [reader.id], mode: value,
+  })
+  const replace = () => ui(owner, 'update-memory', {
+    memoryId: color, content: 'Orion color is amber.', type: 'fact', sourceSessionTitle: 'Design',
+  })
+  return { owner, color, date, select, refresh, outcome, send, mode, replace }
+}
+
+test('refresh removes replaced confirmations, preserves other choices and offers the new version unchecked', async t => {
+  const { color, date, select, refresh, outcome, send, replace } = await orionPreview(t)
+  const choice = await select([color, date])
+  const { memory } = await replace()
+  const updated = await refresh(choice.choiceId)
+  assert.deepEqual(updated.includedIds, [date])
+  assert.deepEqual(updated.memories.map(row => row.id), [date])
+  assert.ok(updated.confirmCandidates.some(row => row.id === memory.id))
+  const visible = [...updated.memories, ...updated.confirmCandidates].map(row => row.content)
+  assert.ok(visible.includes('Orion color is amber.'))
+  assert.doesNotMatch(visible.join('\n'), /teal/u)
+  const sent = await send()
+  assert.match(sent.messages[0].content[0].text, /June/u)
+  assert.doesNotMatch(sent.messages[0].content[0].text, /teal|amber/u)
+  assert.deepEqual(await outcome(choice.choiceId), { skipped: 1 })
+  assert.deepEqual((await refresh(choice.choiceId)).includedIds, [])
+})
+
+test('pausing a consumer prunes the selection even after access is restored', async t => {
+  const { color, select, refresh, outcome, send, mode } = await orionPreview(t)
+  const choice = await select([color])
+  await mode('paused')
+  const paused = await refresh(choice.choiceId)
+  assert.deepEqual(paused.memories, [])
+  assert.deepEqual(paused.confirmCandidates, [])
+  assert.deepEqual(paused.includedIds, [])
+  await mode('confirm')
+  assert.equal((await send()).messages.length, 1)
+  assert.deepEqual(await outcome(choice.choiceId), { skipped: 1 })
+  const next = await select([color])
+  assert.equal((await send()).messages.length, 2)
+  assert.deepEqual(await outcome(next.choiceId), { skipped: 0 })
+})
+
+test('refresh on return never extends the ten-minute choice or replays an expired selection', async t => {
+  const { color, select, refresh, outcome, send } = await orionPreview(t)
+  const start = Date.now()
+  const clock = t.mock.method(Date, 'now', () => start)
+  const choice = await select([color])
+  clock.mock.mockImplementation(() => start + 599_000)
+  const before = await refresh(choice.choiceId)
+  assert.deepEqual(before.includedIds, [color])
+  assert.equal(before.refreshAfterMs, 1000)
+  clock.mock.mockImplementation(() => start + 600_000)
+  const expired = await refresh(choice.choiceId, { includedIds: [color] })
+  assert.deepEqual(expired.includedIds, [])
+  assert.equal(expired.choiceId, null)
+  assert.equal((await send()).messages.length, 1)
+  assert.deepEqual(await outcome(choice.choiceId), { skipped: 1 })
+  clock.mock.mockImplementation(() => start + 1_200_000)
+  assert.deepEqual(await outcome(choice.choiceId), { skipped: 0 })
+})
+
+test('the send outcome counts both an in-flight refresh and last-moment revocation once', async t => {
+  const { owner, color, date, select, refresh, outcome, send, replace, mode } = await orionPreview(t)
+  const choice = await select([color, date, color])
+  await replace()
+  // The host has pruned the old version but the composer may clear before it sees the reply.
+  await refresh(choice.choiceId)
+  await refresh(choice.choiceId)
+  assert.deepEqual(await outcome(choice.choiceId), { skipped: 0 })
+  await mode('paused')
+  assert.equal((await send()).messages.length, 1)
+  assert.deepEqual(await outcome(choice.choiceId), { skipped: 2 })
+  assert.deepEqual(await outcome(choice.choiceId, owner), { skipped: 0 })
+  assert.deepEqual(await outcome('another-choice'), { skipped: 0 })
+})
+
+test('an explicit edit after a refresh starts a new selection count', async t => {
+  const { color, date, select, refresh, outcome, send, replace } = await orionPreview(t)
+  const choice = await select([color, date])
+  await replace()
+  await refresh(choice.choiceId)
+  const next = await select([date])
+  assert.equal((await send()).messages.length, 2)
+  assert.deepEqual(await outcome(next.choiceId), { skipped: 0 })
+})
+
+test('a valid selection omitted by the byte budget is reported as skipped', async t => {
+  const { color, select, outcome, send } = await orionPreview(t, { maxRecallBytes: 512 })
+  const choice = await select([color])
+  assert.deepEqual(choice.includedIds, [color])
+  assert.deepEqual(choice.memories, [])
+  assert.equal((await send()).messages.length, 1)
+  assert.deepEqual(await outcome(choice.choiceId), { skipped: 1 })
+})
+
+test('a background tab refresh cannot revive a superseded preview or consume the current one', async t => {
+  const { color, date, select, refresh, send } = await orionPreview(t)
+  const old = await select([color])
+  const current = await select([date])
+  assert.deepEqual((await refresh(old.choiceId)).includedIds, [])
+  assert.deepEqual((await refresh(current.choiceId, { query: 'different' })).includedIds, [])
+  const sent = await send()
+  assert.match(sent.messages[0].content[0].text, /June/u)
+  assert.doesNotMatch(sent.messages[0].content[0].text, /teal/u)
 })

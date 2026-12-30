@@ -1,5 +1,9 @@
 # Quality audit
 
+## 0.2.1 draft revalidation · 2026-12-30
+
+On Windows x64 with Node.js 26.15.1, all 84 tests passed. The separate migration and security runs passed 5 and 22 tests respectively. Host coverage reached 97.62% of lines and 86.10% of branches. The two-window checks in [DSH compatibility](DSH_COMPATIBILITY.md#verification) cover the [Orion example](../README.md) and the interval between a refresh and a send. Switch back to the draft to recheck it, or use **刷新**. The host checks again at send time. An in-memory skipped count is available for ten minutes, keyed to the Session and selection. Closing the page or starting a new draft can hide that notice.
+
 ## 0.2.0 compatibility update · 2026-12-29
 
 The earlier audit below covers version 0.1.1. Its host versions, measurements and ratings apply to that release only.

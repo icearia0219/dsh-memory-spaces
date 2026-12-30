@@ -19,7 +19,7 @@ English | [中文](README.zh.md)
 Check `dsh --version` and `node --version`. For DSH `0.4.0-rc.1` with Node.js `^24.22.3 || >=26.13.1`, stop DSH Web and run the following in a terminal. [Back up first if upgrading](#compatibility-upgrades-and-removal).
 
 ```sh
-dsh plugin --profile web add dsh-memory-spaces@0.2.0
+dsh plugin --profile web add dsh-memory-spaces@0.2.1
 dsh web
 ```
 
@@ -30,7 +30,7 @@ On DSH `0.1.5-rc.3` or `0.1.7-rc.2`, keep plugin `0.1.1`. Other versions are unv
 Open Desktop once and [enable its bundled command](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/apps/desktop/README.md#bundled-command-runtime) in the app menu. Quit Desktop fully. In a new terminal, check that the bundled CLI reports `0.4.0-rc.1` with `dsh --version`. The standalone npm CLI cannot manage the `desktop` profile.
 
 ```sh
-dsh plugin --profile desktop add dsh-memory-spaces@0.2.0
+dsh plugin --profile desktop add dsh-memory-spaces@0.2.1
 dsh plugin --profile desktop list
 ```
 
@@ -44,6 +44,10 @@ Use two non-empty test Sessions, A and B, in the same Web Profile. The plugin bu
 2. Click **连接其他会话…** (Connect other Sessions), check B, select **使用空间记忆** (Use space memories) and keep **自动使用** (Automatic). Review the privacy notice, check the acknowledgment, then click **连接 1 个会话** and **完成** (Done).
 3. In A’s chat, send `/memory remember Demo fact Orion launch color is teal.` and wait for `Saved shared memory.`
 4. In B, type `Orion` **without sending**. Click **查看并调整** (Review and adjust) in the preview. Look for `Orion launch color is teal.` under `Demo`. Uncheck it to exclude it from this draft.
+
+**Try an interrupted draft.** In two windows, set B to **发送前确认** (Confirm), type `Orion` in B and check the teal memory. In A, replace teal with blue or set B to **暂停使用** (Paused). Switch back to B or click **刷新** (Refresh). The preview removes the old choice, shows how many selections became invalid and keeps other valid choices. Check blue yourself if you want to use it.
+
+Refreshing does not extend the ten-minute selection window. If a selection becomes invalid just before send or exceeds the context budget, the composer can show how many selected items were skipped after the turn. The count reflects the host’s context check. Model delivery is outside its scope.
 
 [Share your result](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=quick-feedback.yml) with one selection, even if installation failed. [Report a problem in detail](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=installation-feedback.yml) if you need help. Issues are public. Leave out credentials, snapshot links and private conversations.
 
@@ -188,9 +192,9 @@ Schema version 4 stores independent source and consumer tables. A version 3 data
 
 ## Compatibility, upgrades, and removal
 
-Plugin `0.2.0` targets the published Web extension points in DSH `0.4.0-rc.1`. It uses the Chat node store, the command Remote, Session event projections and the scoped memory message source. DSH `0.4.0-rc.1` rejects plugin `0.1.1` during installation. Use a matching pair without a version exemption.
+Plugin `0.2.1` targets the published Web extension points in DSH `0.4.0-rc.1`. It uses the Chat node store, the command Remote, Session event projections and the scoped memory message source. DSH `0.4.0-rc.1` rejects plugin `0.1.1` during installation. Use a matching pair without a version exemption.
 
-For a legacy DSH `0.1.5-rc.3` or `0.1.7-rc.2` installation, use `dsh plugin --profile web add dsh-memory-spaces@0.1.1`. Back up your database before switching versions. Version `0.2.0` keeps the existing SQLite schema.
+For a legacy DSH `0.1.5-rc.3` or `0.1.7-rc.2` installation, use `dsh plugin --profile web add dsh-memory-spaces@0.1.1`. Back up your database before switching versions. Version `0.2.1` keeps the existing SQLite schema.
 
 Install the current GitHub source only when you intend to build the selected commit locally:
 

@@ -21,7 +21,7 @@
 先用 `dsh --version` 和 `node --version` 检查版本。如果使用 DSH `0.4.0-rc.1` 和 Node.js `^24.22.3 || >=26.13.1`，请停止 DSH Web，再在终端运行以下命令。已有安装请[先备份再升级](#compatibility-upgrades-and-removal)。
 
 ```sh
-dsh plugin --profile web add dsh-memory-spaces@0.2.0
+dsh plugin --profile web add dsh-memory-spaces@0.2.1
 dsh web
 ```
 
@@ -32,7 +32,7 @@ DSH `0.1.5-rc.3` 或 `0.1.7-rc.2` 请继续使用插件 `0.1.1`。其他版本�
 先打开一次桌面版，从应用菜单[管理 dsh 命令](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/apps/desktop/README.zh.md#bundled-command-runtime)，再完全退出应用。新开终端，用桌面版自带的 CLI 检查 `dsh --version` 为 `0.4.0-rc.1`。独立 npm 版 CLI 无法管理 `desktop` 配置。
 
 ```sh
-dsh plugin --profile desktop add dsh-memory-spaces@0.2.0
+dsh plugin --profile desktop add dsh-memory-spaces@0.2.1
 dsh plugin --profile desktop list
 ```
 
@@ -46,6 +46,10 @@ dsh plugin --profile desktop list
 2. 点击 **连接其他会话…**，勾选 B，选择 **使用空间记忆**，保留 **自动使用**。阅读隐私提示并勾选确认，点击 **连接 1 个会话**，再点 **完成**。
 3. 在 A 的对话框发送 `/memory remember Demo fact Orion launch color is teal.`，等到出现 `Saved shared memory.`。
 4. 在 B 输入 `Orion`，**先别发送**。点击预览里的 **查看并调整**，看看 `Demo` 下是否出现 `Orion launch color is teal.`。取消勾选即可让本轮草稿不使用这条记忆。
+
+**试试中途离开的情况。** 用两个窗口打开 A 和 B，把 B 的使用方式设为 **发送前确认**。在 B 输入 `Orion`，勾选 teal。回到 A，把配色改成 blue，或把 B 设为 **暂停使用**。切回 B 或点击 **刷新**，预览会取消失效项的勾选，提示失效数量，保留其他有效选择。想用 blue 需要重新勾选。
+
+刷新不会延长十分钟的选择有效期。如果临近发送才失效，或已选内容超出上下文长度限制，本轮结束后输入框旁可显示未加入的条数。这个数字来自宿主构建上下文时的检查，无法证明模型是否收到了消息。
 
 [快速反馈](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=quick-feedback.yml)只需选一个结果，没装上也欢迎反馈。需要协助时可以[详细报告问题](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=installation-feedback.yml)。Issue 会公开显示，请勿提交密钥、快照链接或私人对话。
 
@@ -192,9 +196,9 @@ Schema 版本 4 使用独立的来源表和使用者表。放在配置目标路�
 
 ## 兼容性、升级与移除
 
-插件 `0.2.0` 使用 DSH `0.4.0-rc.1` 的公开 Web 扩展接口，包括聊天节点、命令调用、会话事件投影和专用的记忆消息来源。该宿主会在安装时拒绝插件 `0.1.1`。请按版本配对安装，避免使用版本豁免。
+插件 `0.2.1` 使用 DSH `0.4.0-rc.1` 的公开 Web 扩展接口，包括聊天节点、命令调用、会话事件投影和专用的记忆消息来源。该宿主会在安装时拒绝插件 `0.1.1`。请按版本配对安装，避免使用版本豁免。
 
-在旧版 DSH `0.1.5-rc.3` 或 `0.1.7-rc.2` 上，使用 `dsh plugin --profile web add dsh-memory-spaces@0.1.1`。切换版本前请先备份数据库。`0.2.0` 沿用现有 SQLite 表结构。
+在旧版 DSH `0.1.5-rc.3` 或 `0.1.7-rc.2` 上，使用 `dsh plugin --profile web add dsh-memory-spaces@0.1.1`。切换版本前请先备份数据库。`0.2.1` 沿用现有 SQLite 表结构。
 
 只在准备本地构建所选提交时，才直接安装当前 GitHub 源码：
 

@@ -197,6 +197,11 @@ export function apply(ctx: Context, config: Config): void {
         return true
       })
       const rendered = renderRecall(candidates, resolved.maxRecallBytes)
+      if (preview?.requestedCount) {
+        const selected = new Set(preview.includedIds)
+        const retained = rendered?.memories.filter(memory => selected.has(memory.id)).length ?? 0
+        previews.recordSkipped(agent.id, preview, preview.requestedCount - retained)
+      }
       if (rendered === undefined) return decision
       const text = rendered.text
       store.recordRecallUsage(rendered.memories.map(memory => memory.id), agent.id)

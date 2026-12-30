@@ -48,14 +48,14 @@ body:
     attributes:
       label: Plugin version / 插件版本
       description: Enter the installed dsh-memory-spaces version or Git commit. / 请填写已安装的插件版本或 Git 提交。
-      placeholder: 0.2.0
+      placeholder: 0.2.1
 
   - type: input
     id: installation-method
     attributes:
       label: Installation method / 安装方式
       description: Give the package source or a sanitized command. / 请说明安装来源或填写脱敏后的命令。
-      placeholder: dsh plugin --profile web add dsh-memory-spaces@0.2.0
+      placeholder: dsh plugin --profile web add dsh-memory-spaces@0.2.1
 
   - type: dropdown
     id: ui-visible

@@ -199,6 +199,11 @@ export interface MemoryInjectionPreview {
   query: string
   memories: SharedMemory[]
   confirmCandidates: SharedMemory[]
+  /** Only still-eligible explicit choices, independent of the rendered byte budget. */
+  includedIds: readonly string[]
+  disabledIds: readonly string[]
+  choiceId: string | null
+  refreshAfterMs: number | null
   estimatedTokens: number
   renderedBytes: number
 }

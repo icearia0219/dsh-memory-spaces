@@ -1,5 +1,6 @@
 /** Log-redacted browser command for sources, consuming Sessions, provenance, versions, and previews. */
 
+import { randomUUID } from 'node:crypto'
 import { Buffer } from 'node:buffer'
 import type { CommandInvocation, CommandResult } from '@deepseek-ai/dsh-commands'
 import type { SessionId } from '@deepseek-ai/dsh-session'
@@ -34,21 +35,44 @@ export interface PreviewChoice {
   query: string
   disabledIds: ReadonlySet<string>
   includedIds: readonly string[]
+  /** The last explicit selection size, even if a refresh prunes ids just before send. */
+  readonly requestedCount: number
+  /** The original command id identifies a single draft revision, even across tabs. */
+  choiceId: string
   expiresAt: number
 }
+
+const PREVIEW_LIFETIME_MS = 10 * 60 * 1_000
 
 /** In-memory, one-send preview choices keyed by Session. */
 export class MemoryPreviewChoices {
   private readonly choices = new Map<string, PreviewChoice>()
+  private readonly skipped = new Map<string, { choiceId: string; count: number; expiresAt: number }>()
 
-  /** Store the latest exact-query choice for one Session. */
-  set(sessionId: SessionId, query: string, disabledIds: readonly string[], includedIds: readonly string[]): void {
-    this.choices.set(sessionId, {
+  /** Store an explicit user edit. Passive refreshes must never extend the deadline. */
+  set(
+    sessionId: SessionId, query: string, disabledIds: readonly string[], includedIds: readonly string[],
+    choiceId: string = randomUUID(),
+  ): PreviewChoice {
+    const disabled = new Set(disabledIds)
+    const selected = [...new Set(includedIds)].filter(id => !disabled.has(id))
+    const choice = {
       query: normalizeQuery(query),
-      disabledIds: new Set(disabledIds),
-      includedIds: [...new Set(includedIds)],
-      expiresAt: Date.now() + 10 * 60 * 1_000,
-    })
+      disabledIds: disabled,
+      includedIds: selected,
+      requestedCount: selected.length,
+      choiceId,
+      expiresAt: Date.now() + PREVIEW_LIFETIME_MS,
+    }
+    this.choices.set(sessionId, choice)
+    return choice
+  }
+
+  /** A delayed refresh must not restore a consumed choice or overwrite another tab. */
+  current(sessionId: SessionId, query: string, choiceId: unknown): PreviewChoice | undefined {
+    const choice = this.choices.get(sessionId)
+    if (!choice || choice.choiceId !== choiceId || choice.expiresAt <= Date.now()) return
+    return choice.query === normalizeQuery(query) ? choice : undefined
   }
 
   /** Consume the choice only when it matches the text entering the next model step. */
@@ -56,8 +80,27 @@ export class MemoryPreviewChoices {
     const choice = this.choices.get(sessionId)
     if (choice === undefined) return
     this.choices.delete(sessionId)
-    if (choice.expiresAt <= Date.now() || choice.query !== normalizeQuery(query)) return
+    if (choice.query !== normalizeQuery(query)) return
+    if (choice.expiresAt <= Date.now()) {
+      this.recordSkipped(sessionId, choice, choice.requestedCount)
+      return
+    }
     return choice
+  }
+
+  /** Only a count is kept for the composer. Never retain invalidated memory content here. */
+  recordSkipped(sessionId: SessionId, choice: PreviewChoice, count: number): void {
+    if (count <= 0) return
+    this.skipped.set(sessionId, { choiceId: choice.choiceId, count, expiresAt: Date.now() + PREVIEW_LIFETIME_MS })
+    if (this.skipped.size > 256) {
+      const oldest = this.skipped.keys().next().value
+      if (oldest !== undefined) this.skipped.delete(oldest)
+    }
+  }
+
+  skippedCount(sessionId: SessionId, choiceId: string): number {
+    const result = this.skipped.get(sessionId)
+    return result?.choiceId === choiceId && result.expiresAt > Date.now() ? result.count : 0
   }
 }
 
@@ -221,19 +264,19 @@ export async function executeMemoryUiCommand(
         )
         return encodedSuccess(operation, { memory, state: store.governanceState(sessionId) })
       }
-      case 'preview': {
+      case 'preview-outcome':
+        return encodedSuccess(operation, {
+          skipped: options.previews.skippedCount(sessionId, requiredString(payload, 'choiceId')),
+        })
+      case 'preview':
+      case 'refresh-preview': {
         const query = retainUtf8Prefix(requiredString(payload, 'query'), options.maxQueryBytes).trim()
-        const disabledIds = optionalStringArray(payload, 'disabledIds')
-        const includedIds = optionalStringArray(payload, 'includedIds')
-        options.previews.set(sessionId, query, disabledIds, includedIds)
+        const choice = operation === 'refresh-preview'
+          ? options.previews.current(sessionId, query, payload['choiceId'])
+          : options.previews.set(sessionId, query, optionalStringArray(payload, 'disabledIds'),
+            optionalStringArray(payload, 'includedIds'), invocation.commandId)
         return encodedSuccess(operation, buildPreview(
-          store,
-          sessionId,
-          query,
-          disabledIds,
-          includedIds,
-          options.maxRecallItems,
-          options.maxRecallBytes,
+          store, sessionId, query, choice, options.maxRecallItems, options.maxRecallBytes,
         ))
       }
       default:
@@ -268,14 +311,16 @@ function buildPreview(
   store: MemoryStore,
   sessionId: SessionId,
   query: string,
-  disabledIds: readonly string[],
-  includedIds: readonly string[],
+  choice: PreviewChoice | undefined,
   maxItems: number,
   maxBytes: number,
 ): MemoryInjectionPreview {
-  const disabled = new Set(disabledIds)
+  const disabled = choice?.disabledIds ?? new Set<string>()
   const automatic = store.search(sessionId, query, maxItems, 'automatic')
-  const confirmed = store.memoriesByIds(sessionId, includedIds)
+  const confirmed = store.memoriesByIds(sessionId, choice?.includedIds ?? [])
+  const includedIds = confirmed.map(memory => memory.id)
+  // Drop invalid versions on the host too, so restoring access cannot resurrect a check.
+  if (choice) choice.includedIds = includedIds
   const merged = dedupeMemories([...confirmed, ...automatic])
     .filter(memory => !disabled.has(memory.id))
   const rendered = renderRecall(merged, maxBytes)
@@ -286,6 +331,12 @@ function buildPreview(
     query,
     memories,
     confirmCandidates,
+    includedIds,
+    disabledIds: [...disabled],
+    choiceId: choice?.choiceId ?? null,
+    refreshAfterMs: choice && (includedIds.length || disabled.size)
+      ? Math.max(0, Math.min(choice.expiresAt, ...confirmed.map(m => m.expiresAt ?? Infinity)) - Date.now())
+      : null,
     estimatedTokens: Math.ceil(renderedBytes / 4),
     renderedBytes,
   }

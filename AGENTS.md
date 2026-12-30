@@ -28,6 +28,7 @@ These rules apply to every change in this repository. Preserve user changes, use
 22. Tarballs contain no user data.
 23. README claims require code and test evidence.
 24. Every supported DSH upgrade requires renewed contract and real mount tests.
+25. A passive preview refresh cannot extend or restore selections. The send-time check remains authoritative. Skip notices carry counts only.
 
 These are application invariants, not an operating-system security boundary. A model or local user with unrestricted filesystem or shell access can modify the unencrypted SQLite database.
 

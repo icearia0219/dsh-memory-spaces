@@ -8,7 +8,13 @@ English | [中文](README.zh.md)
 
 `dsh-memory-spaces` is an independent community plugin for DeepSeek Harness. Save a decision in one Session, choose which other Sessions can use it, and review matching memories before you send a message.
 
+[14-second demo](https://icearia0219.github.io/dsh-memory-spaces/?lang=en#demo) · [Installation guide](https://icearia0219.github.io/dsh-memory-spaces/?lang=en#install) · [Share feedback](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=quick-feedback.yml)
+
+![Web recording. A shares a project color with B, who previews and excludes it before sending.](assets/two-sessions.gif)
+
 ## Quick start
+
+### Web
 
 Check `dsh --version` and `node --version`. For DSH `0.4.0-rc.1` with Node.js `^24.22.3 || >=26.13.1`, stop DSH Web and run the following in a terminal. [Back up first if upgrading](#compatibility-upgrades-and-removal).
 
@@ -18,6 +24,17 @@ dsh web
 ```
 
 On DSH `0.1.5-rc.3` or `0.1.7-rc.2`, keep plugin `0.1.1`. Other versions are unverified. If the package is missing, check `pnpm config get registry` for a [mirror that may be behind](docs/DSH_COMPATIBILITY.md#when-a-package-version-cannot-be-found). If the button is missing, [check the Web Profile](docs/TROUBLESHOOTING.md).
+
+### Windows Desktop
+
+Open Desktop once and [enable its bundled command](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/apps/desktop/README.md#bundled-command-runtime) in the app menu. Quit Desktop fully. In a new terminal, check that the bundled CLI reports `0.4.0-rc.1` with `dsh --version`. The standalone npm CLI cannot manage the `desktop` profile.
+
+```sh
+dsh plugin --profile desktop add dsh-memory-spaces@0.2.0
+dsh plugin --profile desktop list
+```
+
+Reopen Desktop after confirming that the plugin is listed. The [Windows x64 check](docs/DSH_COMPATIBILITY.md#desktop) covers the packaged host and CLI through restart. Native window interaction remains untested.
 
 ### Try one memory in two Sessions
 

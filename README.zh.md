@@ -8,9 +8,15 @@
 
 `dsh-memory-spaces` 是独立社区开发的 DeepSeek Harness 插件。你可以在一个会话里保存项目决策，指定哪些会话能使用它，并在发送消息前检查匹配到的记忆。
 
+[看 14 秒演示](https://icearia0219.github.io/dsh-memory-spaces/#demo) · [安装指南](https://icearia0219.github.io/dsh-memory-spaces/#install) · [快速反馈](https://github.com/icearia0219/dsh-memory-spaces/issues/new?template=quick-feedback.yml)
+
+![Web 实录，A 授权 B 使用一条项目配色记忆，B 在发送前预览并取消勾选。](assets/two-sessions.gif)
+
 <a id="quick-start"></a>
 
 ## 快速开始
+
+### Web
 
 先用 `dsh --version` 和 `node --version` 检查版本。如果使用 DSH `0.4.0-rc.1` 和 Node.js `^24.22.3 || >=26.13.1`，请停止 DSH Web，再在终端运行以下命令。已有安装请[先备份再升级](#compatibility-upgrades-and-removal)。
 
@@ -20,6 +26,17 @@ dsh web
 ```
 
 DSH `0.1.5-rc.3` 或 `0.1.7-rc.2` 请继续使用插件 `0.1.1`。其他版本尚未验证。找不到安装包时，用 `pnpm config get registry` 检查[镜像源是否同步](docs/DSH_COMPATIBILITY.md#when-a-package-version-cannot-be-found)。看不到按钮时请[检查 Web Profile](docs/TROUBLESHOOTING.md)。
+
+### Windows Desktop
+
+先打开一次桌面版，从应用菜单[管理 dsh 命令](https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.4.0-rc.1/apps/desktop/README.zh.md#bundled-command-runtime)，再完全退出应用。新开终端，用桌面版自带的 CLI 检查 `dsh --version` 为 `0.4.0-rc.1`。独立 npm 版 CLI 无法管理 `desktop` 配置。
+
+```sh
+dsh plugin --profile desktop add dsh-memory-spaces@0.2.0
+dsh plugin --profile desktop list
+```
+
+确认列表中有插件后重新打开桌面版。已验证 Windows x64 打包宿主的安装与重启加载，未测试原生窗口交互。详见[验证记录](docs/DSH_COMPATIBILITY.md#desktop)。
 
 ### 用两个会话试一条记忆
 
